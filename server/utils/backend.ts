@@ -1,5 +1,5 @@
 import { createError, useRuntimeConfig } from 'nuxt/server'
-import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, Review, Role, Run, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
+import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, RerunInput, Review, Role, Run, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
 
 /** The one seam between this app and your layer in front of the engine. */
 export interface Backend {
@@ -15,10 +15,11 @@ export interface Backend {
 
   /** Creates the lead and starts its first run. */
   startLead(input: LeadInput, owner: Member): Promise<Lead>
-  /** The screen asks for this every couple of seconds while a run is going. */
   run(leadId: string): Promise<Run | null>
+  /** The run now, then again each time it changes, until it ends or `signal` stops it. */
+  watchRun(leadId: string, signal: AbortSignal): AsyncIterable<Run>
   /** Starts again from the beginning with a different pass mark. */
-  rerun(leadId: string, passMark: number): Promise<Run>
+  rerun(leadId: string, input: RerunInput): Promise<Run>
 
   /** Null until a run has finished. */
   review(leadId: string, reader: Member): Promise<Review | null>
@@ -58,8 +59,20 @@ export class RuleError extends Error {
 let sample: Backend | undefined
 
 export function useBackend(): Backend {
-  const config = useRuntimeConfig()
-  if (config.apiBase) return createHttpBackend(config.apiBase, config.apiToken)
-  if (config.public.sampleMode) return (sample ??= createSampleBackend())
-  throw createError({ status: 503, message: 'No backend is set up. Add NUXT_API_BASE.' })
+  const { apiBase, apiToken } = useRuntimeConfig()
+  const api = apiBase ? createHttpBackend(apiBase, apiToken) : null
+  if (!usesSamplePeople()) {
+    if (api) return api
+    throw createError({ status: 503, message: 'No backend is set up. Add NUXT_API_BASE.' })
+  }
+  sample ??= createSampleBackend()
+  if (!api) return sample
+  const { dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, sendEmail } = api
+  return { ...sample, dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, sendEmail }
+}
+
+/** True for sample data, and while the API only covers leads. Never in production. */
+export function usesSamplePeople(): boolean {
+  const { apiBase, apiCovers, public: { sampleMode } } = useRuntimeConfig()
+  return sampleMode && (!apiBase || apiCovers === 'leads')
 }

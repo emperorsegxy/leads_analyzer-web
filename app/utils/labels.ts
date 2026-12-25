@@ -1,4 +1,5 @@
-import type { Color, LeadStatus, Permission, Provider, Role } from '#shared/contract'
+import type { Color, LeadStatus, Permission, Provider, Role, StepId } from '#shared/contract'
+import { STEPS } from '#shared/contract'
 import type { IconName } from './icons'
 
 export const roleLabels: Record<Role, { name: string, color: Color | 'grey', can: string }> = {
@@ -31,6 +32,7 @@ export const statusLabels: Record<LeadStatus, { name: string, color: Color | 'gr
   'running': { name: 'Running', color: 'blue' },
   'sent': { name: 'Sent', color: 'grey' },
   'not-a-fit': { name: 'Not a fit', color: 'amber' },
+  'failed': { name: 'Didn’t finish', color: 'coral' },
 }
 
 export const initials = (name: string) => name.split(/\s+/).filter(w => /^\p{L}/u.test(w)).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
@@ -42,6 +44,10 @@ export function clock(seconds: number) {
   const minutes = Math.floor(seconds / 60)
   return minutes ? `${minutes} min ${seconds % 60} s` : `${seconds} s`
 }
+/** Rough times from real runs. Writing and checking vary most, as drafts go back and forth. */
+const STEP_MINUTES: Record<StepId, number> = { research: 8, qualify: 1, pains: 2, rank: 1, match: 1, write: 3, check: 2 }
+export const minutesFrom = (start: StepId) => STEPS.slice(STEPS.findIndex(s => s.id === start)).reduce((sum, s) => sum + STEP_MINUTES[s.id], 0)
+export const shortTime = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 export const longDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 /** What to say when someone comes back from connecting their mailbox. */
 export const mailboxNews: Record<string, string> = { connected: 'Mailbox connected', mismatch: 'Connect the mailbox you sign in with.', failed: 'The mailbox didn’t connect. Try again.' }

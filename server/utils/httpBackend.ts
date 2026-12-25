@@ -1,13 +1,16 @@
 import { FetchError } from 'ofetch'
+import type { Run } from '#shared/contract'
 import type { Backend } from './backend'
 import { RuleError } from './backend'
+import { readEvents } from './eventStream'
 
 /**
  * Talks to your layer in front of the engine. These paths are a proposal:
  * change them here and nothing else in the app needs to move.
  */
 export function createHttpBackend(baseURL: string, token: string): Backend {
-  const api = $fetch.create({ baseURL, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
+  const api = $fetch.create({ baseURL, headers })
   const at = encodeURIComponent
 
   async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', body?: object): Promise<T> {
@@ -38,9 +41,15 @@ export function createHttpBackend(baseURL: string, token: string): Backend {
     addMember: (email, name) => call('/members', 'POST', { email, name }),
     dashboard: teamId => call(`/dashboard?team=${at(teamId)}`),
     leads: () => call('/leads'),
-    startLead: (input, owner) => call('/leads', 'POST', { ...input, ownerId: owner.id }),
+    startLead: (input, owner) => call('/leads', 'POST', { ...input, ownerId: owner.id, sender: { name: owner.name } }),
     run: id => orNull(call(`/leads/${at(id)}/run`)),
-    rerun: (id, passMark) => call(`/leads/${at(id)}/run`, 'POST', { passMark }),
+    async* watchRun(id, signal) {
+      const reply = await fetch(new URL(`leads/${at(id)}/run/events`, `${baseURL.replace(/\/$/, '')}/`), { signal, headers: { ...headers, Accept: 'text/event-stream' } })
+      if (reply.status === 404) throw new RuleError('That lead no longer exists.', 404)
+      if (!reply.ok || !reply.body) throw new Error(`Live updates answered ${reply.status}`)
+      yield* readEvents<Run>(reply.body)
+    },
+    rerun: (id, input) => call(`/leads/${at(id)}/run`, 'POST', input),
     review: (id, reader) => orNull(call(`/leads/${at(id)}/email?as=${at(reader.id)}`)),
     saveEmail: (id, edit, editor) => call(`/leads/${at(id)}/email`, 'PUT', { ...edit, memberId: editor.id }),
     checkEmail: (id, editor) => call(`/leads/${at(id)}/email/check`, 'POST', { memberId: editor.id }),

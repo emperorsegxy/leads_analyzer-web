@@ -97,7 +97,7 @@ export interface MailboxTokens { accessToken: string, refreshToken?: string, exp
 
 // ── Leads and dashboard ──────────────────────────────────────────────
 
-export type LeadStatus = 'ready' | 'needs-edits' | 'running' | 'sent' | 'not-a-fit'
+export type LeadStatus = 'ready' | 'needs-edits' | 'running' | 'sent' | 'not-a-fit' | 'failed'
 
 export interface Lead {
   id: string
@@ -160,7 +160,9 @@ export const leadInputSchema = z.object({
 })
 export type LeadInput = z.output<typeof leadInputSchema>
 export type LeadDraft = z.input<typeof leadInputSchema>
-export const rerunSchema = z.object({ passMark: passMarkSchema })
+/** `start` is the step to run from. Steps before it are kept from an earlier run. */
+export const rerunSchema = z.object({ passMark: passMarkSchema, start: z.enum(STEPS.map(s => s.id)).default('research') })
+export type RerunInput = z.output<typeof rerunSchema>
 
 // ── A run and what each step found ───────────────────────────────────
 
@@ -175,6 +177,16 @@ export interface StepProgress {
   /** One line for the running list of findings. */
   finding: string | null
   seconds: number | null
+  /** Carried over from an earlier run, not run again. */
+  reused: boolean
+}
+/** A step this lead can be run from, because everything before it is saved. */
+export interface StartingPoint {
+  step: StepId
+  /** When the step before it finished. */
+  foundAt: string | null
+  /** Steps after scoring need a pass mark no higher than this. */
+  score: number | null
 }
 
 export interface Signal { date: string, text: string, source: string, url: string | null, kind: 'news' | 'launch' | 'hire' | 'post' }
@@ -198,7 +210,8 @@ export interface StepResults {
 export interface Run {
   lead: Lead
   contact: { name: string, title: string, email: string }
-  state: 'running' | 'stopped' | 'finished' | 'failed'
+  /** `queued` means other runs are using every worker. */
+  state: 'queued' | 'running' | 'stopped' | 'finished' | 'failed'
   /** Why it failed, in words a person can act on. */
   problem: string | null
   passMark: number
@@ -206,6 +219,8 @@ export interface Run {
   seconds: number
   steps: StepProgress[]
   results: Partial<StepResults>
+  /** Where it can be run from again. Empty while it is running. */
+  startingPoints: StartingPoint[]
   /** True when the content is invented rather than researched. */
   sample: boolean
 }
