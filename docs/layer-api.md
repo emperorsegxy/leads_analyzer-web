@@ -48,6 +48,8 @@ A `Run` can be `queued` while every worker is busy. Its lead still has the statu
 
 A check, a rewrite or a new service answers straight away with `job` set, and carries on by itself. While it runs, refuse every other change with `409`. When it ends, `job` is `null` and the new drafts and checks are part of the run. After a new service, so are its ranking and match. If it fails, leave the email as it was and say why in `problem`.
 
+`confirmations` holds everything a person should look at first: a contact or a fact the research disputes, a sender who shares a name with someone there, and a contact email that isn't at the company's own domain.
+
 Line ids must change when the wording does, so an edit made on old wording can be refused with `409`.
 
 **Sending must be safe to call twice.** Refuse it unless the checks have passed, every confirmation is in `confirmed`, a mailbox is connected and the email hasn't been sent.

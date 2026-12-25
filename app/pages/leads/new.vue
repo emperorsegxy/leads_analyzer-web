@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Color, LeadDraft } from '#shared/contract'
 import { leadInputSchema, STEPS } from '#shared/contract'
+import { addressConcern } from '#shared/address'
 import type { IconName } from '~/utils/icons'
 
 const { ready, allowed } = useWorkspace()
@@ -37,6 +38,9 @@ const errors = computed(() => {
   return found
 })
 
+/** Worth knowing before paying for research, but not a reason to stop. */
+const hints = computed(() => ({ contactEmail: addressConcern(form.contactEmail, form.website) }) as Partial<Record<TextField, string | null>>)
+
 async function start() {
   tried.value = true
   failure.value = ''
@@ -66,7 +70,7 @@ async function start() {
       <div class="cols">
         <div class="left">
           <section class="card">
-            <div class="fields"><IconField v-for="field in main" :key="field.name" v-model="form[field.name]" v-bind="field" :class="{ wide: field.wide }" :error="errors[field.name]" required /></div>
+            <div class="fields"><IconField v-for="field in main" :key="field.name" v-model="form[field.name]" v-bind="field" :class="{ wide: field.wide }" :error="errors[field.name]" :hint="hints[field.name]" required /></div>
             <details>
               <summary><IconTile icon="next" :size="34" class="chevron" />Add what you already know</summary>
               <div class="fields"><IconField v-for="field in more" :key="field.name" v-model="form[field.name]" v-bind="field" :class="{ wide: field.wide }" :error="errors[field.name]" /></div>
