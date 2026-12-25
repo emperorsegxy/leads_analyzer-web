@@ -1,3 +1,188 @@
+<script setup lang="ts">
+import type { Color, EmailLine, Review } from '#shared/contract'
+
+const id = String(useRoute().params.id)
+const { ready, me, allowed } = useWorkspace()
+const { session } = useUserSession()
+const { show } = useToast()
+await ready
+const { data: review, error, refresh } = await useFetch(`/api/leads/${id}/email`, { key: `email-${id}` })
+
+const chosenId = ref<string | null>(null)
+const line = computed(() => review.value?.lines.find(l => l.id === chosenId.value) ?? review.value?.lines[0])
+const paragraphs = computed(() => {
+  const groups = new Map<number, EmailLine[]>()
+  for (const l of review.value?.lines ?? []) groups.set(l.paragraph, [...groups.get(l.paragraph) ?? [], l])
+  return [...groups.values()]
+})
+/** Underlined in the colour of the step the line grew out of. */
+const colorOf = (l: EmailLine): Color => ({ signal: 'blue', source: 'blue', pain: 'coral', service: 'green', ask: 'pink', yours: 'amber' } as const)[l.trail[0]?.kind ?? 'ask']
+
+const mode = ref<'read' | 'edit' | 'rewrite'>('read')
+const draft = ref<{ id: string, text: string }[]>([])
+const note = ref('')
+const ideas = ['Make it shorter', 'Warmer opening', 'Try another hook']
+const busy = ref(false)
+const confirmed = ref<string[]>([])
+const tick = (item: string, on: boolean) => (confirmed.value = on ? [...confirmed.value, item] : confirmed.value.filter(c => c !== item))
+
+async function run<T>(work: () => Promise<T>) {
+  busy.value = true
+  try { return await work() }
+  catch (problem) { show(errorText(problem)) }
+  finally { busy.value = false }
+}
+function edit() {
+  draft.value = review.value!.lines.map(({ id, text }) => ({ id, text }))
+  mode.value = 'edit'
+}
+const save = () => run(async () => {
+  review.value = await $fetch<Review>(`/api/leads/${id}/email`, { method: 'PUT', body: { lines: draft.value } })
+  mode.value = 'read'
+})
+const check = () => run(async () => {
+  review.value = await $fetch<Review>(`/api/leads/${id}/email/check`, { method: 'POST' })
+  show(review.value.checks === 'passed' ? 'Passed all nine checks' : 'Some checks still fail')
+})
+const rewrite = () => run(async () => {
+  await $fetch(`/api/leads/${id}/email/rewrite`, { method: 'POST', body: { note: note.value } })
+  clearNuxtData([`run-${id}`, `email-${id}`])
+  await navigateTo(`/leads/${id}`)
+})
+
+const mailbox = computed(() => me.value?.mailbox)
+const mailProviders = computed(() => session.value?.provider === 'google' ? ['google'] as const : session.value?.provider === 'microsoft' ? ['microsoft'] as const : ['google', 'microsoft'] as const)
+const connect = (provider: string) => navigateTo({ path: `/connect/${provider}`, query: { back: `/leads/${id}/review` } }, { external: true })
+
+const blocker = computed(() => {
+  const r = review.value
+  if (!r) return ' '
+  if (mode.value !== 'read') return 'Finish editing first.'
+  if (r.checks === 'stale') return 'Check the new wording first.'
+  if (r.checks === 'failed') return 'Fix what failed, then check it again.'
+  if (!mailbox.value) return 'Connect your mailbox first.'
+  return r.confirmations.every(c => confirmed.value.includes(c.id)) ? '' : 'Confirm everything above to send.'
+})
+
+// Nothing leaves this page until the countdown ends, so Undo and leaving the page both really stop it.
+const left = ref(0)
+let timer: ReturnType<typeof setInterval> | undefined
+const undo = () => { clearInterval(timer); left.value = 0 }
+function send() {
+  if (blocker.value || left.value) return
+  left.value = 5
+  timer = setInterval(async () => {
+    if (--left.value > 0) return
+    undo()
+    leaving.value = true
+    await new Promise(resolve => setTimeout(resolve, 700))
+    const sent = await run(() => $fetch<Review>(`/api/leads/${id}/email/send`, { method: 'POST', body: { confirmed: confirmed.value } }))
+    leaving.value = false
+    if (sent) review.value = sent
+  }, 1000)
+}
+const leaving = ref(false)
+onBeforeUnmount(undo)
+
+const route = useRoute()
+onMounted(() => {
+  const news = mailboxNews[route.query.mailbox as string]
+  if (!news) return
+  show(news)
+  navigateTo(route.path, { replace: true })
+})
+</script>
+
 <template>
-  <NextScreen title="Email review" note="This screen is designed and gets built next." />
+  <main>
+    <NuxtLink :to="`/leads/${id}`" class="btn quiet back"><AppIcon name="back" :size="17" />Back to the run</NuxtLink>
+    <div v-if="error || !review" class="card missing"><h1>No email to review yet</h1><p class="muted">{{ errorText(error) }}</p><div class="wrap-row"><NuxtLink :to="`/leads/${id}`" class="btn primary">See the run</NuxtLink><button type="button" class="btn" @click="refresh()">Try again</button></div></div>
+    <template v-else>
+      <section v-if="review.sentAt" class="card sent">
+        <span class="plane"><ColourBurst /><IconTile icon="plane" :size="88" class="solid" /></span>
+        <h1>Sent to {{ review.to.name }}</h1><p class="muted">{{ longDate(review.sentAt) }}</p>
+        <NuxtLink to="/" class="btn primary">Back to dashboard</NuxtLink>
+      </section>
+      <h1 v-else>Read it before it goes</h1>
+
+      <div class="cols">
+        <article class="card letter" :class="{ leaving }">
+          <header><UserAvatar :name="review.to.name" color="pink" :size="46" /><div class="grow"><b>{{ review.subject }}</b><span class="small muted">{{ mailbox ? `From ${mailbox.email} to ` : 'To ' }}{{ review.to.name }}, {{ review.to.email }}</span></div><BaseChip :color="review.checks === 'passed' ? 'green' : review.checks === 'stale' ? 'amber' : 'coral'">{{ { passed: 'Passed every check', stale: 'Needs checking', failed: `Missed ${review.failedChecks.join(', ')}` }[review.checks] }}</BaseChip></header>
+          <form v-if="mode === 'edit'" class="editing" @submit.prevent="save"><textarea v-for="(l, i) in draft" :key="l.id" v-model="l.text" class="field" rows="3" :aria-label="`Line ${i + 1}`" required /><div class="wrap-row"><button class="btn primary" :disabled="busy || draft.some(l => !l.text.trim())">Save changes</button><button type="button" class="btn" @click="mode = 'read'">Cancel</button></div></form>
+          <div v-else class="body">
+            <p>{{ review.greeting }}</p>
+            <p v-for="(group, i) in paragraphs" :key="i"><template v-for="l in group" :key="l.id"><a href="#trail" :data-color="colorOf(l)" :aria-current="line?.id === l.id" @click="chosenId = l.id">{{ l.text }}</a>{{ ' ' }}</template></p>
+            <p class="sign"><span v-for="part in review.signOff" :key="part">{{ part }}</span></p>
+          </div>
+        </article>
+
+        <LineTrail class="trail" :line="line" />
+
+        <div v-if="!review.sentAt" class="below">
+          <div v-if="review.checks !== 'passed' && mode === 'read'" class="notice amber"><span>{{ review.checks === 'stale' ? 'You changed the wording, so the nine checks need another look.' : `The best draft still missed: ${review.failedChecks.join(', ')}. Edit it, or ask for a rewrite.` }}</span><button v-if="review.checks === 'stale' && allowed('edit')" type="button" class="btn" :disabled="busy" @click="check">{{ busy ? 'Checking' : 'Check again' }}</button></div>
+          <Transition name="pop"><form v-if="mode === 'rewrite'" class="notice pink ask" @submit.prevent="rewrite"><label class="label" for="note">What should the writer change?</label><textarea id="note" v-model="note" class="field" rows="2" maxlength="500" /><div class="wrap-row"><button v-for="idea in ideas" :key="idea" type="button" class="btn light" @click="note = idea">{{ idea }}</button><button class="btn primary last" :disabled="busy || !note.trim()">Write a new draft</button></div></form></Transition>
+
+          <template v-if="allowed('send')">
+            <div class="notice" :class="mailbox ? 'green' : 'blue'"><IconTile :icon="mailbox ? 'tick' : 'mail'" :color="mailbox ? 'green' : 'blue'" class="white" /><span class="grow"><b>{{ mailbox ? 'Sending from your mailbox' : 'Connect your mailbox to send' }}</b><span>{{ mailbox ? `${mailbox.email} is connected.` : `Emails go out from ${me?.member.email}. We can send, not read.` }}</span></span><template v-if="!mailbox"><button v-for="provider in mailProviders" :key="provider" type="button" class="btn primary" @click="connect(provider)">Connect{{ mailProviders.length > 1 ? ` ${providerLabels[provider].name}` : '' }}</button></template></div>
+            <fieldset v-if="review.confirmations.length"><legend>Only you can confirm {{ review.confirmations.length === 1 ? 'this' : 'these' }}</legend><ConfirmCard v-for="item in review.confirmations" :key="item.id" :title="item.title" :detail="item.detail" :model-value="confirmed.includes(item.id)" @update:model-value="tick(item.id, $event)" /></fieldset>
+          </template>
+
+          <div class="actions">
+            <div v-if="left" class="row" role="status"><RingMeter :value="left" :max="5" :size="60"><span class="count">{{ left }}</span></RingMeter><span>Sending to {{ review.to.name }}</span><button type="button" class="btn" @click="undo">Undo</button></div>
+            <template v-else>
+              <button v-if="allowed('send')" type="button" class="btn primary send" :disabled="!!blocker || busy || leaving" @click="send"><AppIcon name="plane" />{{ leaving ? 'Sending' : 'Send email' }}</button>
+              <template v-if="allowed('edit') && mode !== 'edit'"><button type="button" class="btn" @click="edit">Edit</button><button type="button" class="btn" :aria-expanded="mode === 'rewrite'" @click="mode = mode === 'rewrite' ? 'read' : 'rewrite'">Ask for a rewrite</button></template>
+              <span class="small muted" role="status">{{ allowed('send') ? blocker : 'Your role can’t send emails. Ask a reviewer to take a look.' }}</span>
+            </template>
+          </div>
+        </div>
+      </div>
+      <SampleNote v-if="review.sample" />
+    </template>
+  </main>
 </template>
+
+<style scoped>
+.back { margin: 10px 0 2px -14px; }
+.missing { display: grid; gap: 14px; margin-top: 12px; }
+.cols { display: grid; grid-template: 'letter trail' auto 'below trail' 1fr / minmax(0, 1fr) 320px; gap: 0 24px; align-items: start; margin-top: 24px; }
+.letter { grid-area: letter; padding: 32px; transition: transform .7s cubic-bezier(.6, -.2, .7, .4), opacity .7s; }
+.leaving { transform: translate(40%, -60%) scale(.2) rotate(12deg); opacity: 0; }
+.trail { grid-area: trail; }
+.below { grid-area: below; min-width: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 22px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+header .grow { flex-basis: 220px; }
+header b, header .small { display: block; overflow-wrap: anywhere; }
+.body { font-size: 16px; line-height: 1.8; }
+.body p { margin-bottom: 16px; }
+.body a { margin: 0 -3px; padding: 2px 3px; border-radius: 6px; color: var(--ink); text-decoration: underline var(--c-fill) 1.5px; text-underline-offset: 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background .3s; }
+.body a:hover { background: var(--ground); }
+.body a[aria-current="true"] { background: var(--c-tint); text-decoration-color: transparent; }
+.body .sign { margin: 0; }
+.sign span { display: block; }
+.editing { display: grid; gap: 12px; }
+textarea { font-size: 16px; line-height: 1.55; resize: vertical; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding: 16px 18px; border-radius: 18px; transition: background .5s; }
+.notice .grow { flex-basis: 220px; }
+.notice .grow > * { display: block; }
+.notice.amber { background: var(--amber-tint); }
+.notice.pink { background: var(--pink-tint); }
+.notice.blue { background: #eef3ff; }
+.notice.green { background: #effaf5; }
+.ask { display: block; }
+.ask .wrap-row { margin-top: 12px; }
+.btn.light, .tile.white, .notice.amber .btn { background: #fff; }
+.last { margin-left: auto; }
+fieldset { display: grid; gap: 10px; margin-top: 26px; }
+legend { font-size: 18px; font-weight: 600; letter-spacing: -.022em; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.send { min-height: 54px; padding: 0 26px; font-size: 16px; }
+.count { font-size: 20px; }
+.sent { display: grid; justify-items: center; margin-top: 12px; padding: 72px 24px; text-align: center; }
+.sent h1 { margin: 26px 0 6px; }
+.sent .btn { margin-top: 24px; }
+.plane { position: relative; animation: arrive 1.2s var(--ease) backwards; }
+.tile.solid { position: relative; background: var(--primary); color: #fff; }
+@keyframes arrive { from { transform: translate(-120px, 60px) scale(.5) rotate(-20deg); opacity: 0; } }
+@media (max-width: 980px) { .cols { grid-template: 'letter' 'trail' 'below' / minmax(0, 1fr); gap: 20px; } .letter { padding: 24px 18px; } }
+</style>

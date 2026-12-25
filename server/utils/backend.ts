@@ -1,5 +1,5 @@
 import { createError, useRuntimeConfig } from 'nuxt/server'
-import type { Dashboard, Invite, InviteInput, Lead, Mailbox, MailboxProvider, MailboxTokens, Me, Member, Role, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
+import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, Review, Role, Run, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
 
 /** The one seam between this app and your layer in front of the engine. */
 export interface Backend {
@@ -12,6 +12,22 @@ export interface Backend {
 
   dashboard(teamId: string): Promise<Dashboard>
   leads(): Promise<Lead[]>
+
+  /** Creates the lead and starts its first run. */
+  startLead(input: LeadInput, owner: Member): Promise<Lead>
+  /** The screen asks for this every couple of seconds while a run is going. */
+  run(leadId: string): Promise<Run | null>
+  /** Starts again from the beginning with a different pass mark. */
+  rerun(leadId: string, passMark: number): Promise<Run>
+
+  /** Null until a run has finished. */
+  review(leadId: string, reader: Member): Promise<Review | null>
+  saveEmail(leadId: string, edit: EmailEdit, editor: Member): Promise<Review>
+  checkEmail(leadId: string, editor: Member): Promise<Review>
+  /** Goes back to the Write step with a note. */
+  rewriteEmail(leadId: string, note: string): Promise<Run>
+  /** Must refuse unless the email passed its checks, hasn't been sent, and every confirmation is ticked. */
+  sendEmail(leadId: string, confirmed: string[], sender: Member): Promise<Review>
   services(): Promise<Service[]>
 
   members(): Promise<Member[]>

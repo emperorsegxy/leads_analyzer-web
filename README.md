@@ -37,13 +37,7 @@ Copy `.env.example` to `.env`, then set `NUXT_API_BASE` and `NUXT_API_TOKEN`. Sa
 
 The browser only talks to this app's own `/api` routes. They check who is signed in and what their role allows, then call your layer. Your layer should accept calls only from this app.
 
-### What the engine needs before the run and review screens can go live
-
-- **Contact email.** The lead payload has no email address today.
-- **Sender per run.** Pass the signed-in person as `sender_name`, `sender_title` and `sender_company`, instead of using `.env`.
-- **Progress events.** The flow prints to the terminal. The live view needs an event as each step starts and finishes.
-- **Separate output per run.** Each run clears `output/`, so two runs at once would overwrite each other.
-- **Structured results.** Return the flow state as JSON rather than Markdown files.
+The full list of calls, how they map to the engine, and what the engine needs first are in [`docs/layer-api.md`](docs/layer-api.md).
 
 ## Set up sign-in
 
@@ -63,4 +57,6 @@ The mailbox tokens go straight to your layer through `connectMailbox`. Store the
 
 ## Built so far
 
-Sign-in, team picker, dashboard, leads list, and the team page (teams, people, roles, invites, mailbox, sign-in settings). New lead, live run and email review are designed and come next.
+Every screen in the design works on sample data: sign-in, team picker, dashboard, leads, new lead, live run, email review and the team page.
+
+In the sample, a run takes about 25 seconds, results are invented, and nothing is really sent. The app says so on screen. A new lead scores 72, so a pass mark of 75 or more shows a run that stops early.

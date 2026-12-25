@@ -1,5 +1,5 @@
 import type { RequestEvent } from 'nuxt/server'
-import { createError, defineHandler, readBody } from 'nuxt/server'
+import { createError, defineHandler, getRouterParam, readBody } from 'nuxt/server'
 import type { ZodType } from 'zod'
 import type { Me, Permission } from '#shared/contract'
 import { can } from '#shared/contract'
@@ -29,8 +29,15 @@ export function defineMemberHandler<T>(permission: Permission, run: (context: Co
   })
 }
 
-export async function readInput<T>(event: RequestEvent, schema: ZodType<T>): Promise<T> {
+export async function readInput<T>(event: RequestEvent, schema: ZodType<T, unknown>): Promise<T> {
   const result = schema.safeParse(await readBody(event))
   if (!result.success) throw createError({ status: 422, message: result.error.issues[0]?.message ?? 'Check what you entered.' })
   return result.data
+}
+
+export const leadId = (event: RequestEvent) => getRouterParam(event, 'id')!
+
+export function found<T>(value: T | null, message = 'That lead no longer exists.'): T {
+  if (value === null) throw createError({ status: 404, message })
+  return value
 }

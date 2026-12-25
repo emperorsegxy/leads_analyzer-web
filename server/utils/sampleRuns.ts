@@ -1,0 +1,112 @@
+import type { EmailLine, Lead, Member, Review, Run, StepId, StepProgress, StepResults } from '#shared/contract'
+import { STEPS } from '#shared/contract'
+import type { LeadRecord } from '../data/sample'
+import { AGENTS, storyFor } from '../data/stories'
+
+/** How long each step takes in the sample. The real engine takes about 12 minutes in all. */
+export const STEP_MS = 3600
+const LAST = STEPS.length
+
+export interface Progress { done: number, into: number, state: Run['state'], seconds: number }
+
+/** Works out where a run has got to from the clock alone, so nothing needs to tick in the background. */
+export function progressOf(lead: LeadRecord, now: number): Progress {
+  const stopsAt = lead.score < lead.input.passMark ? 2 : LAST
+  if (lead.seconds) return { done: Math.min(lead.seconds.length, LAST), into: 0, state: lead.seconds.length < LAST ? 'stopped' : 'finished', seconds: lead.seconds.reduce((a, b) => a + b, 0) }
+  if (lead.startedAt === null) return { done: lead.head, into: 0, state: 'running', seconds: lead.head * STEP_MS / 1000 }
+  const elapsed = Math.max(0, now - lead.startedAt) + lead.head * STEP_MS
+  const steps = Math.floor(elapsed / STEP_MS)
+  const ended = steps >= stopsAt
+  return {
+    done: Math.min(steps, stopsAt),
+    into: ended ? 0 : (elapsed % STEP_MS) / STEP_MS,
+    state: !ended ? 'running' : stopsAt < LAST ? 'stopped' : 'finished',
+    seconds: Math.round(Math.min(elapsed, stopsAt * STEP_MS) / 1000),
+  }
+}
+
+const RESULT: { [K in StepId]: (r: StepResults[K]) => { result: string, finding: string } } = {
+  research: r => ({ result: `${r.signals.length} signals`, finding: r.headline }),
+  qualify: r => ({ result: `${r.total} of 100`, finding: `Scored ${r.total} of 100` }),
+  pains: r => ({ result: `${r.items.length} found`, finding: `${r.items.length} pains, ${r.items.filter(p => p.evidence === 'observed').length} seen in a source` }),
+  rank: r => ({ result: `Top score ${r.items[0]!.priority}`, finding: `Top priority scored ${r.items[0]!.priority}` }),
+  match: r => ({ result: r.best.name, finding: `Offer ${r.best.name}` }),
+  write: r => ({ result: `${r.drafts.length} drafts`, finding: `Draft ${r.drafts.find(d => d.kept)?.number} kept` }),
+  check: (r) => {
+    const checks = r.drafts.at(-1)!.checks
+    const passed = checks.filter(c => c.passed).length
+    return { result: `${passed} of ${checks.length} passed`, finding: passed === checks.length ? `Passed all ${checks.length} checks` : `Missed ${checks.length - passed} of ${checks.length} checks` }
+  },
+}
+
+/** The story for a lead, including any rewrites someone asked for. */
+export function storyOf(lead: LeadRecord) {
+  const story = storyFor(lead.input, lead.score, lead.offer)
+  const { write, check } = story.results
+  for (const note of lead.rewrites) {
+    for (const draft of write.drafts) draft.kept = false
+    const number = write.drafts.length + 1
+    write.drafts.push({ number, subject: story.email.subject, opening: story.email.lines[0]!.text, kept: true, note: `You asked for: ${note}` })
+    check.drafts.push({ number, checks: structuredClone(check.drafts.at(-1)!.checks) })
+  }
+  if (lead.checks === 'failed') {
+    const last = check.drafts.at(-1)!
+    last.checks = last.checks.map(c => c.id === 'specific' ? { ...c, score: 5, passed: false } : c)
+  }
+  return story
+}
+
+export function toLead(lead: LeadRecord, teamId: string | null, now: number): Lead {
+  const { done, state } = progressOf(lead, now)
+  const status = lead.sentAt ? 'sent' : state === 'running' ? 'running' : state === 'stopped' ? 'not-a-fit' : lead.checks === 'passed' ? 'ready' : 'needs-edits'
+  const confirms = status === 'ready' ? storyOf(lead).results.research.conflicts.length : 0
+  return {
+    id: lead.id, company: lead.input.company, contact: lead.input.contactName,
+    score: done >= 2 ? lead.score : null, offer: done >= 5 ? lead.offer : null, stepsDone: done, status,
+    note: { 'sent': 'Sent', 'running': `${LAST - done} steps to go`, 'not-a-fit': `Under your ${lead.input.passMark}`, 'needs-edits': lead.checks === 'stale' ? 'Edited, check again' : 'Didn’t pass', 'ready': confirms ? `${confirms} to confirm` : 'All clear' }[status],
+    ownerId: lead.ownerId, teamId: done >= 5 ? teamId : null,
+  }
+}
+
+export function toRun(lead: LeadRecord, teamId: string | null, now: number): Run {
+  const { done, into, state, seconds } = progressOf(lead, now)
+  const all = storyOf(lead).results
+  const steps = STEPS.map(({ id }, i): StepProgress => {
+    const stepState = i < done ? 'done' : i === done && state === 'running' ? 'working' : 'waiting'
+    const crew = AGENTS[id]
+    const at = Math.floor(into * crew.length)
+    return {
+      id, state: stepState,
+      agents: crew.map(([role, activity], n) => ({ role, activity, state: stepState === 'done' || (stepState === 'working' && n < at) ? 'done' : stepState === 'working' && n === at ? 'working' : 'waiting' })),
+      ...(i < done ? RESULT[id](all[id] as never) : { result: null, finding: null }),
+      seconds: i < done ? lead.seconds?.[i] ?? Math.round(STEP_MS / 1000) : null,
+    }
+  })
+  return {
+    lead: toLead(lead, teamId, now),
+    contact: { name: lead.input.contactName, title: lead.input.contactTitle, email: lead.input.contactEmail },
+    state, problem: null, passMark: lead.input.passMark, seconds, steps, sample: true,
+    // Only what the finished steps have produced.
+    results: Object.fromEntries(STEPS.slice(0, done).map(({ id }) => [id, all[id]])),
+  }
+}
+
+export function toReview(lead: LeadRecord, sender: Member, workspaceName: string): Review {
+  const { results, email } = storyOf(lead)
+  const lines = email.lines.map((line, i): EmailLine => {
+    const id = `line-${i + 1}`
+    const edited = lead.edits[id]
+    return edited === undefined
+      ? { ...line, id }
+      : { id, paragraph: line.paragraph, text: edited, trail: [{ kind: 'yours', text: lead.checks === 'passed' ? 'You rewrote this line, and it passed its checks.' : 'You rewrote this line. Check it again before it goes.' }] }
+  })
+  return {
+    leadId: lead.id, company: lead.input.company,
+    to: { name: lead.input.contactName, email: lead.input.contactEmail },
+    subject: email.subject, greeting: `Hi ${lead.input.contactName.replace(/^dr\s+/i, '').split(' ')[0]},`,
+    lines, signOff: [sender.name, workspaceName],
+    confirmations: results.research.conflicts.map((c, i) => ({ id: `conflict-${i + 1}`, title: `${lead.input.contactName} is the right person`, detail: c.title })),
+    checks: lead.checks, failedChecks: results.check.drafts.at(-1)!.checks.filter(c => !c.passed).map(c => c.name),
+    sentAt: lead.sentAt, sample: true,
+  }
+}

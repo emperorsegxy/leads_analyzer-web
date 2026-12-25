@@ -1,11 +1,13 @@
 import type { Lead, Member, TeamInput, WaitingItem } from '#shared/contract'
 import { COLORS } from '#shared/contract'
+import type { LeadRecord } from '../data/sample'
 import { createSampleData } from '../data/sample'
 import type { Backend } from './backend'
 import { RuleError } from './backend'
+import { progressOf, toLead, toReview, toRun } from './sampleRuns'
 
 /** Keeps everything in memory, so a restart puts the sample back. */
-export function createSampleBackend(data = createSampleData()): Backend {
+export function createSampleBackend(data = createSampleData(), clock = Date.now): Backend {
   const findTeam = (id: string) => {
     const team = data.teams.find(t => t.id === id)
     if (!team) throw new RuleError('That team no longer exists.', 404)
@@ -22,11 +24,32 @@ export function createSampleBackend(data = createSampleData()): Backend {
     data.members.push(member)
     return member
   }
+  const findLead = (id: string) => {
+    const lead = data.leads.find(l => l.id === id)
+    if (!lead) throw new RuleError('That lead no longer exists.', 404)
+    return lead
+  }
+  /** A lead goes to the first team that sells the service it was matched with. */
+  const teamFor = (lead: LeadRecord) => {
+    const service = data.services.find(s => s.name === lead.offer)?.id
+    return data.teams.find(t => service && t.serviceIds.includes(service))?.id ?? null
+  }
+  const view = (lead: LeadRecord) => toLead(lead, teamFor(lead), clock())
+  const finishedLead = (id: string) => {
+    const lead = findLead(id)
+    if (progressOf(lead, clock()).state !== 'finished') throw new RuleError('The run hasn’t finished yet.')
+    return lead
+  }
+  const unsentLead = (id: string) => {
+    const lead = finishedLead(id)
+    if (lead.sentAt) throw new RuleError('This email has already been sent.')
+    return lead
+  }
   const waitingFor = (lead: Lead): WaitingItem => ({
     leadId: lead.id,
     title: `${lead.status === 'needs-edits' ? 'Fix' : 'Review'} the email to ${lead.contact}`,
     company: lead.company,
-    when: { lumeva: '8 min ago', orchid: '1 hour ago' }[lead.id] ?? 'Yesterday',
+    when: { lumeva: '8 min ago', orchid: '1 hour ago', kestrel: 'Yesterday', marlow: 'Yesterday' }[lead.id] ?? 'Just now',
     kind: lead.status === 'needs-edits' ? 'failed' : lead.note.includes('confirm') ? 'confirm' : 'clear',
     reason: lead.status === 'needs-edits' ? 'Didn’t pass' : lead.note,
   })
@@ -51,16 +74,21 @@ export function createSampleBackend(data = createSampleData()): Backend {
     },
 
     async dashboard(teamId) {
-      const waiting = data.leads.filter(l => l.teamId === teamId && ['ready', 'needs-edits'].includes(l.status))
+      const leads = data.leads.map(view)
+      const waiting = leads.filter(l => l.teamId === teamId && ['ready', 'needs-edits'].includes(l.status))
+      // The month's totals, plus whatever has happened since the sample began.
+      const added = data.leads.filter(l => l.isNew).map(view)
+      const extra = (test: (l: Lead) => boolean) => added.filter(test).length
+      const sent = 29 + leads.filter(l => l.status === 'sent').length
       return {
-        stats: { researched: 48, running: 2, waiting: waiting.length, sent: 30, averageMinutes: 12 },
+        stats: { researched: 48 + added.length, running: leads.filter(l => l.status === 'running').length, waiting: waiting.length, sent, averageMinutes: 12 },
         funnel: [
-          { name: 'Researched', count: 48, note: 'One of these is still being researched.' },
-          { name: 'Qualified', count: 35, note: '12 weren’t a fit, and one hasn’t been scored yet.' },
-          { name: 'Passed checks', count: 33, note: 'One is still running, and one used all ten drafts without passing.' },
-          { name: 'Sent', count: 30, note: 'Three more passed and need a go-ahead.' },
+          { name: 'Researched', count: 48 + added.length, note: 'Every lead you’ve started this month.' },
+          { name: 'Qualified', count: 35 + extra(l => l.stepsDone >= 2 && l.status !== 'not-a-fit'), note: 'The rest weren’t a fit, or haven’t been scored yet.' },
+          { name: 'Passed checks', count: 33 + extra(l => ['ready', 'sent'].includes(l.status)), note: 'The rest are still running, or need your edits.' },
+          { name: 'Sent', count: sent, note: 'The rest passed and are waiting for a go-ahead.' },
         ],
-        qualified: { count: 35, scored: 47 },
+        qualified: { count: 35 + extra(l => l.stepsDone >= 2 && l.status !== 'not-a-fit'), scored: 47 + extra(l => l.score !== null) },
         offers: [
           { name: 'Partner Finder™', count: 11 },
           { name: 'Google My Name™', count: 8 },
@@ -68,11 +96,67 @@ export function createSampleBackend(data = createSampleData()): Backend {
           { name: 'Growth Partner™', count: 5 },
           { name: 'Others', count: 4 },
         ],
-        recent: data.leads.slice(0, 6),
+        recent: leads.slice(0, 6),
         waiting: waiting.map(waitingFor),
       }
     },
-    async leads() { return data.leads },
+    async leads() { return data.leads.map(view) },
+
+    async startLead(input, owner) {
+      const lead: LeadRecord = { id: crypto.randomUUID(), input, ownerId: owner.id, score: 72, offer: 'Partnership Accelerator™', startedAt: clock(), head: 0, seconds: null, rewrites: [], edits: {}, checks: 'passed', sentAt: null, isNew: true }
+      data.leads.unshift(lead)
+      return view(lead)
+    },
+    async run(id) {
+      const lead = data.leads.find(l => l.id === id)
+      if (!lead) return null
+      lead.startedAt ??= clock()
+      return toRun(lead, teamFor(lead), clock())
+    },
+    async rerun(id, passMark) {
+      const lead = findLead(id)
+      if (progressOf(lead, clock()).state === 'running') throw new RuleError('This run is still going.')
+      if (lead.sentAt) throw new RuleError('This email has already been sent.')
+      Object.assign(lead, { input: { ...lead.input, passMark }, startedAt: clock(), head: 0, seconds: null, rewrites: [], edits: {}, checks: 'passed', offer: lead.offer ?? 'Partnership Accelerator™' })
+      return toRun(lead, teamFor(lead), clock())
+    },
+
+    async review(id, reader) {
+      const lead = data.leads.find(l => l.id === id)
+      return lead && progressOf(lead, clock()).state === 'finished' ? toReview(lead, reader, data.workspace.name) : null
+    },
+    async saveEmail(id, { lines }, editor) {
+      const lead = unsentLead(id)
+      const current = toReview(lead, editor, data.workspace.name)
+      for (const { id: lineId, text } of lines) {
+        const line = current.lines.find(l => l.id === lineId)
+        if (!line) throw new RuleError('The email has changed. Reload and try again.')
+        if (line.text === text) continue
+        lead.edits[lineId] = text
+        lead.checks = 'stale'
+      }
+      return toReview(lead, editor, data.workspace.name)
+    },
+    async checkEmail(id, editor) {
+      const lead = unsentLead(id)
+      lead.checks = 'passed'
+      return toReview(lead, editor, data.workspace.name)
+    },
+    async rewriteEmail(id, note) {
+      const lead = unsentLead(id)
+      Object.assign(lead, { rewrites: [...lead.rewrites, note], edits: {}, checks: 'passed', head: 5, startedAt: clock(), seconds: null })
+      return toRun(lead, teamFor(lead), clock())
+    },
+    async sendEmail(id, confirmed, sender) {
+      const lead = unsentLead(id)
+      if (!data.mailboxes[sender.id]) throw new RuleError('Connect your mailbox first.')
+      const review = toReview(lead, sender, data.workspace.name)
+      if (review.checks !== 'passed') throw new RuleError('The email needs to pass its checks first.')
+      if (review.confirmations.some(c => !confirmed.includes(c.id))) throw new RuleError('Confirm everything on the list first.')
+      lead.sentAt = new Date(clock()).toISOString()
+      return { ...review, sentAt: lead.sentAt }
+    },
+
     async services() { return data.services },
 
     async members() { return data.members },
@@ -109,7 +193,6 @@ export function createSampleBackend(data = createSampleData()): Backend {
       findTeam(id)
       if (data.teams.length === 1) throw new RuleError('Keep at least one team.')
       data.teams = data.teams.filter(t => t.id !== id)
-      for (const lead of data.leads) if (lead.teamId === id) lead.teamId = null
     },
 
     async signInSettings() { return data.signIn },

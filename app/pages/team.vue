@@ -37,7 +37,6 @@ async function inviteSent() {
   show('Invite sent')
 }
 
-const mailboxNews: Record<string, string> = { connected: 'Mailbox connected', mismatch: 'Connect the mailbox you sign in with.', failed: 'The mailbox didn’t connect. Try again.' }
 onMounted(() => {
   const news = mailboxNews[route.query.mailbox as string]
   if (!news) return
