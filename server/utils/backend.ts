@@ -24,9 +24,12 @@ export interface Backend {
   /** Null until a run has finished. */
   review(leadId: string, reader: Member): Promise<Review | null>
   saveEmail(leadId: string, edit: EmailEdit, editor: Member): Promise<Review>
+  /** Starts checking the wording as it is. Watch the review to see how it goes. */
   checkEmail(leadId: string, editor: Member): Promise<Review>
-  /** Goes back to the Write step with a note. */
-  rewriteEmail(leadId: string, note: string): Promise<Run>
+  /** Starts a new draft that follows the note. Watch the review to see how it goes. */
+  rewriteEmail(leadId: string, note: string, editor: Member): Promise<Review>
+  /** The email now, then again each time a check or a rewrite moves on, until it's done or `signal` stops it. */
+  watchReview(leadId: string, reader: Member, signal: AbortSignal): AsyncIterable<Review>
   /** Must refuse unless the email passed its checks, hasn't been sent, and every confirmation is ticked. */
   sendEmail(leadId: string, confirmed: string[], sender: Member): Promise<Review>
   services(): Promise<Service[]>
@@ -67,8 +70,8 @@ export function useBackend(): Backend {
   }
   sample ??= createSampleBackend()
   if (!api) return sample
-  const { dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, sendEmail } = api
-  return { ...sample, dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, sendEmail }
+  const { dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, watchReview, sendEmail } = api
+  return { ...sample, dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, watchReview, sendEmail }
 }
 
 /** True for sample data, and while the API only covers leads. Never in production. */

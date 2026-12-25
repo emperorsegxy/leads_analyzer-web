@@ -26,7 +26,10 @@ export interface LeadRecord {
   /** Real step times, for runs that finished before the sample began. */
   seconds: number[] | null
   rewrites: string[]
-  edits: Record<string, string>
+  /** New wording by line id. Null means the line was removed. */
+  edits: Record<string, string | null>
+  subject?: string
+  job?: { kind: 'check' | 'rewrite', startedAt: number, note: string } | null
   checks: 'passed' | 'failed' | 'stale'
   sentAt: string | null
   isNew: boolean

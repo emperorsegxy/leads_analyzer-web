@@ -5,8 +5,8 @@ const id = String(useRoute().params.id)
 const { ready, me, allowed } = useWorkspace()
 const { session } = useUserSession()
 const { show } = useToast()
-await ready
-const { data: review, error, refresh } = await useFetch(`/api/leads/${id}/email`, { key: `email-${id}` })
+const { ready: loaded, review, error, refresh, job, seconds } = useReview(id)
+await Promise.all([ready, loaded])
 
 const chosenId = ref<string | null>(null)
 const line = computed(() => review.value?.lines.find(l => l.id === chosenId.value) ?? review.value?.lines[0])
@@ -19,7 +19,9 @@ const paragraphs = computed(() => {
 const colorOf = (l: EmailLine): Color => ({ signal: 'blue', source: 'blue', pain: 'coral', service: 'green', ask: 'pink', yours: 'amber' } as const)[l.trail[0]?.kind ?? 'ask']
 
 const mode = ref<'read' | 'edit' | 'rewrite'>('read')
-const draft = ref<{ id: string, text: string }[]>([])
+const draft = ref<{ id: string, text: string, removed: boolean }[]>([])
+const subject = ref('')
+const kept = computed(() => draft.value.filter(l => !l.removed))
 const note = ref('')
 const ideas = ['Make it shorter', 'Warmer opening', 'Try another hook']
 const busy = ref(false)
@@ -33,21 +35,32 @@ async function run<T>(work: () => Promise<T>) {
   finally { busy.value = false }
 }
 function edit() {
-  draft.value = review.value!.lines.map(({ id, text }) => ({ id, text }))
+  draft.value = review.value!.lines.map(({ id, text }) => ({ id, text, removed: false }))
+  subject.value = review.value!.subject
   mode.value = 'edit'
 }
 const save = () => run(async () => {
-  review.value = await $fetch<Review>(`/api/leads/${id}/email`, { method: 'PUT', body: { lines: draft.value } })
+  review.value = await $fetch<Review>(`/api/leads/${id}/email`, { method: 'PUT', body: { subject: subject.value, lines: kept.value.map(({ id, text }) => ({ id, text })) } })
   mode.value = 'read'
 })
 const check = () => run(async () => {
   review.value = await $fetch<Review>(`/api/leads/${id}/email/check`, { method: 'POST' })
-  show(review.value.checks === 'passed' ? 'Passed its checks' : 'Some checks still fail')
 })
 const rewrite = () => run(async () => {
-  await $fetch(`/api/leads/${id}/email/rewrite`, { method: 'POST', body: { note: note.value } })
-  clearNuxtData([`run-${id}`, `email-${id}`])
-  await navigateTo(`/leads/${id}`)
+  review.value = await $fetch<Review>(`/api/leads/${id}/email/rewrite`, { method: 'POST', body: { note: note.value } })
+  mode.value = 'read'
+})
+/** Goes up when the agents hand the email back, so it settles in again. */
+const version = ref(0)
+watch(job, (now, before) => {
+  if (now || !before || !review.value) return
+  version.value++
+  chosenId.value = null
+  clearNuxtData(`run-${id}`)
+  if (review.value.problem) return
+  const what = before.kind === 'check' ? 'Your wording' : 'The new draft'
+  show(review.value.checks === 'passed' ? `${what} passed its checks` : `${what} missed ${review.value.failedChecks.join(', ')}`)
+  if (before.kind === 'rewrite') note.value = ''
 })
 
 const mailbox = computed(() => me.value?.mailbox)
@@ -57,6 +70,7 @@ const connect = (provider: string) => navigateTo({ path: `/connect/${provider}`,
 const blocker = computed(() => {
   const r = review.value
   if (!r) return ' '
+  if (r.job) return 'Wait for the agents to finish.'
   if (mode.value !== 'read') return 'Finish editing first.'
   if (r.checks === 'stale') return 'Check the new wording first.'
   if (r.checks === 'failed') return 'Fix what failed, then check it again.'
@@ -106,10 +120,16 @@ onMounted(() => {
       <h1 v-else>Read it before it goes</h1>
 
       <div class="cols">
-        <article class="card letter" :class="{ leaving }">
+        <article class="card letter" :class="{ leaving, working: job }">
           <header><UserAvatar :name="review.to.name" color="pink" :size="46" /><div class="grow"><b>{{ review.subject }}</b><span class="small muted">{{ mailbox ? `From ${mailbox.email} to ` : 'To ' }}{{ review.to.name }}, {{ review.to.email }}</span></div><BaseChip :color="review.checks === 'passed' ? 'green' : review.checks === 'stale' ? 'amber' : 'coral'">{{ { passed: 'Passed its checks', stale: 'Needs checking', failed: `Missed ${review.failedChecks.join(', ')}` }[review.checks] }}</BaseChip></header>
-          <form v-if="mode === 'edit'" class="editing" @submit.prevent="save"><textarea v-for="(l, i) in draft" :key="l.id" v-model="l.text" class="field" rows="3" :aria-label="`Line ${i + 1}`" required /><div class="wrap-row"><button class="btn primary" :disabled="busy || draft.some(l => !l.text.trim())">Save changes</button><button type="button" class="btn" @click="mode = 'read'">Cancel</button></div></form>
-          <div v-else class="body">
+          <form v-if="mode === 'edit'" class="editing" @submit.prevent="save">
+            <label class="label">Subject<input v-model="subject" class="field" maxlength="200" required></label>
+            <div v-for="(l, i) in draft" :key="l.id" class="line" :class="{ removed: l.removed }">
+              <textarea v-model="l.text" class="field" :rows="Math.ceil(l.text.length / 60) || 1" maxlength="1000" :aria-label="`Line ${i + 1}`" :disabled="l.removed" required />
+              <button type="button" class="btn quiet" :aria-label="`${l.removed ? 'Put back' : 'Remove'} line ${i + 1}`" @click="l.removed = !l.removed"><AppIcon :name="l.removed ? 'retry' : 'cross'" :size="17" /></button>
+            </div>
+            <div class="wrap-row"><button class="btn primary" :disabled="busy || !subject.trim() || !kept.length || kept.some(l => !l.text.trim())">Save changes</button><button type="button" class="btn" @click="mode = 'read'">Cancel</button></div></form>
+          <div v-else :key="version" class="body" :class="{ settled: version }">
             <p>{{ review.greeting }}</p>
             <p v-for="(group, i) in paragraphs" :key="i"><template v-for="l in group" :key="l.id"><a href="#trail" :data-color="colorOf(l)" :aria-current="line?.id === l.id" @click="chosenId = l.id">{{ l.text }}</a>{{ ' ' }}</template></p>
             <p class="sign"><span v-for="part in review.signOff" :key="part">{{ part }}</span></p>
@@ -118,8 +138,10 @@ onMounted(() => {
 
         <LineTrail class="trail" :line="line" />
 
-        <div v-if="!review.sentAt" class="below">
-          <div v-if="review.checks !== 'passed' && mode === 'read'" class="notice amber"><span>{{ review.checks === 'stale' ? 'You changed the wording, so the nine checks need another look.' : `The best draft still missed: ${review.failedChecks.join(', ')}. Edit it, or ask for a rewrite.` }}</span><button v-if="review.checks === 'stale' && allowed('edit')" type="button" class="btn" :disabled="busy" @click="check">{{ busy ? 'Checking' : 'Check again' }}</button></div>
+        <div v-if="!review.sentAt && job" class="below"><JobCard :job="job" :seconds="seconds" /></div>
+        <div v-else-if="!review.sentAt" class="below">
+          <div v-if="review.problem && mode === 'read'" class="notice coral" role="alert"><IconTile icon="warning" color="coral" class="white" /><span class="grow">{{ review.problem }}</span></div>
+          <div v-if="review.checks !== 'passed' && mode === 'read'" class="notice amber"><span>{{ review.checks === 'stale' ? 'You changed the wording, so the nine checks need another look.' : `It missed: ${review.failedChecks.join(', ')}. Edit it, or ask for a rewrite.` }}</span><button v-if="review.checks === 'stale' && allowed('edit')" type="button" class="btn" :disabled="busy" @click="check">Check again</button></div>
           <Transition name="pop"><form v-if="mode === 'rewrite'" class="notice pink ask" @submit.prevent="rewrite"><label class="label" for="note">What should the writer change?</label><textarea id="note" v-model="note" class="field" rows="2" maxlength="500" /><div class="wrap-row"><button v-for="idea in ideas" :key="idea" type="button" class="btn light" @click="note = idea">{{ idea }}</button><button class="btn primary last" :disabled="busy || !note.trim()">Write a new draft</button></div></form></Transition>
 
           <template v-if="allowed('send')">
@@ -160,12 +182,23 @@ header b, header .small { display: block; overflow-wrap: anywhere; }
 .body a[aria-current="true"] { background: var(--c-tint); text-decoration-color: transparent; }
 .body .sign { margin: 0; }
 .sign span { display: block; }
+.working .body { background: linear-gradient(100deg, var(--ink-muted) 35%, #b9c4da 50%, var(--ink-muted) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: sweep 2.4s linear infinite; }
+.working .body :is(p, a) { color: transparent; text-decoration-color: transparent; }
+.working .body a[aria-current] { background: none; }
+.settled { animation: settle .8s var(--ease); }
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes settle { from { opacity: 0; transform: translateY(12px); filter: blur(5px); } }
 .editing { display: grid; gap: 12px; }
-textarea { font-size: 16px; line-height: 1.55; resize: vertical; }
+.editing .field { font-size: 16px; }
+.line { display: flex; align-items: start; gap: 4px; transition: opacity .3s; }
+.line .btn { width: 44px; flex: none; padding: 0; }
+.removed .field { opacity: .5; text-decoration: line-through; }
+textarea { line-height: 1.55; resize: vertical; field-sizing: content; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding: 16px 18px; border-radius: 18px; transition: background .5s; }
 .notice .grow { flex-basis: 220px; }
 .notice .grow > * { display: block; }
 .notice.amber { background: var(--amber-tint); }
+.notice.coral { background: var(--coral-tint); }
 .notice.pink { background: var(--pink-tint); }
 .notice.blue { background: #eef3ff; }
 .notice.green { background: #effaf5; }

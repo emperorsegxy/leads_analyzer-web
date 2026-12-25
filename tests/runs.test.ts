@@ -81,6 +81,10 @@ describe('a run', () => {
 
 describe('the email', () => {
   const all = async () => (await backend.review('lumeva', member()))!.confirmations.map(c => c.id)
+  async function save(words: Record<string, string>, subject?: string) {
+    const email = (await backend.review('lumeva', member()))!
+    return backend.saveEmail('lumeva', { subject: subject ?? email.subject, lines: email.lines.map(({ id, text }) => ({ id, text: words[id] ?? text })) }, member())
+  }
   it('won’t send without a mailbox or with something unconfirmed', async () => {
     await expect(backend.sendEmail('lumeva', await all(), member())).rejects.toThrow('mailbox')
     await mailbox()
@@ -90,27 +94,42 @@ describe('the email', () => {
     await mailbox()
     expect((await backend.sendEmail('lumeva', await all(), member())).sentAt).toBeTruthy()
     await expect(backend.sendEmail('lumeva', await all(), member())).rejects.toThrow('already been sent')
-    await expect(backend.rewriteEmail('lumeva', 'Shorter')).rejects.toThrow('already been sent')
+    await expect(backend.rewriteEmail('lumeva', 'Shorter', member())).rejects.toThrow('already been sent')
   })
   it('needs checking again after an edit', async () => {
     await mailbox()
     const [line] = (await backend.review('lumeva', member()))!.lines
-    expect((await backend.saveEmail('lumeva', { lines: [{ id: line!.id, text: line!.text }] }, member())).checks).toBe('passed')
-    const edited = await backend.saveEmail('lumeva', { lines: [{ id: line!.id, text: 'New opening.' }] }, member())
-    expect(edited).toMatchObject({ checks: 'stale' })
+    expect((await save({})).checks).toBe('passed')
+    await expect(backend.checkEmail('lumeva', member())).rejects.toThrow('Nothing has changed')
+    const edited = await save({ [line!.id]: 'New opening.' }, 'New subject')
+    expect(edited).toMatchObject({ checks: 'stale', subject: 'New subject' })
     expect(edited.lines[0]!.trail[0]!.kind).toBe('yours')
     await expect(backend.sendEmail('lumeva', await all(), member())).rejects.toThrow('checks')
-    await backend.checkEmail('lumeva', member())
+    expect((await backend.checkEmail('lumeva', member())).job).toMatchObject({ kind: 'check', step: 'check' })
+    await expect(backend.sendEmail('lumeva', [], member())).rejects.toThrow('still working')
+    await expect(save({})).rejects.toThrow('still working')
+    now += STEP_MS
     expect((await backend.sendEmail('lumeva', await all(), member())).sentAt).toBeTruthy()
   })
   it('won’t send an email that failed its checks', async () => {
     await mailbox()
     await expect(backend.sendEmail('marlow', [], member())).rejects.toThrow('checks')
   })
-  it('goes back to Write for a rewrite and drops earlier edits', async () => {
-    await backend.saveEmail('lumeva', { lines: [{ id: 'line-1', text: 'Mine.' }] }, member())
-    expect((await backend.rewriteEmail('lumeva', 'Warmer')).steps.findIndex(s => s.state === 'working')).toBe(5)
-    now += STEP_MS * 2
+  it('removes a line, and refuses one that no longer exists', async () => {
+    const before = (await backend.review('lumeva', member()))!
+    const [gone, ...rest] = before.lines
+    const edited = await backend.saveEmail('lumeva', { subject: before.subject, lines: rest.map(({ id, text }) => ({ id, text })) }, member())
+    expect(edited.lines).toEqual(rest)
+    await expect(backend.saveEmail('lumeva', { subject: 'x', lines: [{ id: gone!.id, text: 'x' }] }, member())).rejects.toThrow('has changed')
+  })
+  it('writes and checks a new draft for a rewrite, and drops earlier edits', async () => {
+    await save({ 'line-1': 'Mine.' })
+    expect((await backend.rewriteEmail('lumeva', 'Warmer', member())).job).toMatchObject({ kind: 'rewrite', step: 'write' })
+    expect((await backend.leads()).find(l => l.id === 'lumeva')!.note).toBe('Being rewritten')
+    now += STEP_MS
+    expect((await backend.review('lumeva', member()))!.job).toMatchObject({ step: 'check' })
+    now += STEP_MS
+    expect((await backend.review('lumeva', member()))!).toMatchObject({ job: null, checks: 'passed' })
     const run = (await backend.run('lumeva'))!
     expect(run.results.write!.drafts.filter(d => d.kept)).toHaveLength(1)
     expect(run.results.write!.drafts).toHaveLength(3)

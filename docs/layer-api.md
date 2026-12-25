@@ -1,6 +1,6 @@
 # API for the layer in front of the engine
 
-What the web app expects once `NUXT_API_BASE` is set. `leads-analyzer-api` provides the leads, runs and dashboard calls. Editing and sending emails, people, teams and mailboxes are still to come. The exact shapes are the TypeScript types in `shared/contract.ts`, and the calls are in `server/utils/httpBackend.ts`. If you'd rather use other paths, change that one file.
+What the web app expects once `NUXT_API_BASE` is set. `leads-analyzer-api` provides the leads, runs, dashboard and email calls. Sending emails, people, teams and mailboxes are still to come. The exact shapes are the TypeScript types in `shared/contract.ts`, and the calls are in `server/utils/httpBackend.ts`. If you'd rather use other paths, change that one file.
 
 Every call carries `Authorization: Bearer <NUXT_API_TOKEN>`. The app has already checked who is signed in and what their role allows. Return `404` when something doesn't exist, and `409` or `422` with `{ "message": "…" }` when a rule is broken. That message is shown to the person as written.
 
@@ -39,10 +39,15 @@ A `Run` can be `queued` while every worker is busy. Its lead still has the statu
 | Call | Does | Returns |
 | --- | --- | --- |
 | `GET /leads/:id/email?as=:memberId` | The email, signed by that person. `404` until the run finishes | `Review` |
-| `PUT /leads/:id/email` | Saves edits and sets `checks` to `stale`. Body: `{ lines, memberId }` | `Review` |
-| `POST /leads/:id/email/check` | Runs the Check step again on the edited email | `Review` |
-| `POST /leads/:id/email/rewrite` | Goes back to the Write step. Body: `{ note }` | `Run` |
+| `GET /leads/:id/email/events?as=:memberId` | Live updates while `job` is set. Same rules as for a run | `Review` events |
+| `PUT /leads/:id/email` | Saves edits and sets `checks` to `stale`. Lines that are left out are removed. Body: `{ subject, lines, memberId }` | `Review` |
+| `POST /leads/:id/email/check` | Starts checking the edited email, without rewording it. Body: `{ memberId }` | `Review` |
+| `POST /leads/:id/email/rewrite` | Starts a new draft from the saved research, then checks it. Body: `{ note, memberId }` | `Review` |
 | `POST /leads/:id/email/send` | Sends from the person's mailbox. Body: `{ confirmed, memberId }` | `Review` |
+
+A check or a rewrite answers straight away with `job` set, and carries on by itself. While it runs, refuse every other change with `409`. When it ends, `job` is `null` and the new drafts and checks are part of the run. If it fails, leave the email as it was and say why in `problem`.
+
+Line ids must change when the wording does, so an edit made on old wording can be refused with `409`.
 
 **Sending must be safe to call twice.** Refuse it unless the checks have passed, every confirmation is in `confirmed`, a mailbox is connected and the email hasn't been sent.
 
@@ -58,12 +63,7 @@ A `Run` can be `queued` while every worker is busy. Its lead still has the statu
 | `write` | `OutreachEmail`, once per attempt | One per `write` event |
 | `check` | `ValidationResult`, once per attempt | Use the engine's pass rule: every blocking check, and two of the three tone checks |
 | `Review.confirmations` | `reviewer_warnings` | One entry per warning, such as a disputed job title or a sender's name matching someone at the lead |
-| `EmailLine.trail` | Not produced yet | The writer needs to return each line with the pain, signal and source behind it |
-
-## What the engine still needs
-
-1. **Entry points** to run only Write and Check, for rewrites and rechecks.
-2. **The pain, signal and source behind each line** of the email, for `EmailLine.trail`.
+| `EmailLine.trail` | `traced` event | The pain and the sourced finding behind each line, found after the last check |
 
 ## Everything else
 
