@@ -44,11 +44,25 @@ const head = computed<{ title: string, note?: string }>(() => {
     qualify: { title: gap >= 0 ? `Qualified, ${plural(gap, 'point')} over your pass mark` : `Not a fit, ${plural(-gap, 'point')} under your pass mark`, note: 'The dark line marks your pass mark. Pick a row to see why it scored that way.' },
     pains: { title: `${plural(r.pains?.items.length ?? 0, 'thing')} probably hurting them`, note: '“Seen” comes straight from a source. “Inferred” was worked out by the agents, so the email treats it as a possibility.' },
     rank: { title: 'Lead with the one that hurts and that you can fix', note: 'Bubbles are numbered by priority. Tap one to compare.' },
-    match: { title: `${r.match?.best.name} is the best fit`, note: 'Chosen from the 3GS catalogue.' },
+    match: { title: `The email leads with ${r.match?.best.name}`, note: 'Picked from the 3GS catalogue for the pain on the left.' },
     write: { title: `Draft ${kept} was kept`, note: 'Every draft is marked up before it’s checked.' },
     check: { title: missed ? `The last draft missed ${plural(missed, 'check')}` : 'The last draft passed every check', note: 'Each check is scored out of 10.' },
   }[chosen.value]
 })
+
+const canChoose = computed(() => run.value!.state === 'finished' && run.value!.lead.status !== 'sent' && allowed('edit'))
+const choosing = ref(false)
+/** The email screen shows the new one being written. */
+async function leadWith(name: string) {
+  choosing.value = true
+  try {
+    await $fetch(`/api/leads/${id}/email/service`, { method: 'POST', body: { name } })
+    clearNuxtData(`email-${id}`)
+    await navigateTo(`/leads/${id}/review`)
+  }
+  catch (problem) { show(errorText(problem)) }
+  finally { choosing.value = false }
+}
 
 const changing = ref(false)
 const restarting = ref(false)
@@ -94,7 +108,7 @@ async function runAgain(body: RerunInput) {
               <QualifyResult v-else-if="step.id === 'qualify' && results.qualify" :result="results.qualify" :pass-mark="run.passMark" />
               <PainsResult v-else-if="step.id === 'pains' && results.pains" :result="results.pains" :ranked="results.rank?.items" />
               <RankResult v-else-if="step.id === 'rank' && results.rank && results.pains" :result="results.rank" :pains="results.pains" />
-              <MatchResult v-else-if="step.id === 'match' && results.match" :result="results.match" :pain="results.pains?.items.find(p => p.id === results.match?.painId)?.name" />
+              <MatchResult v-else-if="step.id === 'match' && results.match" :result="results.match" :pains="results.pains?.items" :can-choose="canChoose" :busy="choosing" @choose="leadWith" />
               <WriteResult v-else-if="step.id === 'write' && results.write" :result="results.write" />
               <CheckResult v-else-if="step.id === 'check' && results.check" :key="results.check.drafts.length" :result="results.check" />
             </div>

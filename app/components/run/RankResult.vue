@@ -24,8 +24,9 @@ const left = computed(() => {
     </div>
     <div v-if="current" class="pick" role="status">
       <IconTile :icon="current.look.icon" :color="current.look.color" />
-      <div class="grow"><b>{{ current.name }}</b><p class="muted">{{ current.services.length ? `Matches ${current.services.join(', ')}.` : 'Nothing in the catalogue fits, so the email leaves it out.' }}</p><div class="bars small"><span>Hurts {{ current.impact }}<MeterBar :value="current.impact" color="coral" /></span><span>Fits {{ current.fit }}<MeterBar :value="current.fit" color="green" /></span></div></div>
+      <div class="grow"><b>{{ current.name }}</b><p class="muted">{{ current.services.length ? `Matches ${current.services.join(', ')}.` : 'Nothing in the catalogue fits, so the email leaves it out.' }}</p><div class="bars small"><span>Hurts {{ current.impact }}<MeterBar :value="current.impact" color="coral" /></span><span>Fits {{ current.fit }}<MeterBar :value="current.fit" color="green" /></span><span v-if="current.urgency">Urgency {{ current.urgency }}<MeterBar :value="current.urgency" color="amber" /></span></div></div>
     </div>
+    <div v-if="result.note" class="why"><AppIcon name="rank" :size="19" /><p><b>Why this one leads.</b> {{ result.note }}</p></div>
   </div>
 </template>
 
@@ -44,7 +45,9 @@ const left = computed(() => {
 .bubble[aria-pressed="true"] { z-index: 1; transform: scale(1.12); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink); }
 .pick { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 18px; border: 1px solid #e6ebf5; border-radius: 18px; }
 .pick p { margin: 3px 0 10px; }
-.bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px 20px; }
 .bars :deep(.meter) { margin-top: 5px; }
+.why { display: flex; gap: 14px; margin-top: 14px; padding: 16px 18px; border-radius: 18px; background: var(--amber-tint); }
+.why svg { flex: none; margin-top: 2px; color: var(--amber); }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } }
 </style>
