@@ -6,7 +6,7 @@ const { data: leads } = await useFetch('/api/leads')
 const { data: members } = await useFetch('/api/members', { key: 'members' })
 const filter = ref<Filter>('all')
 
-const groupOf = (lead: Lead): Filter => ({ 'ready': 'waiting', 'needs-edits': 'waiting', 'running': 'running', 'sent': 'finished', 'not-a-fit': 'finished' } as const)[lead.status]
+const groupOf = (lead: Lead): Filter => ({ 'ready': 'waiting', 'needs-edits': 'waiting', 'running': 'running', 'sent': 'finished', 'not-a-fit': 'finished', 'failed': 'finished' } as const)[lead.status]
 const options = (['all', 'waiting', 'running', 'finished'] as const).map(value => ({ value, name: value[0]!.toUpperCase() + value.slice(1) }))
 const shown = computed(() => (leads.value ?? []).filter(l => filter.value === 'all' || groupOf(l) === filter.value))
 const owner = (lead: Lead) => members.value?.find(m => m.id === lead.ownerId)

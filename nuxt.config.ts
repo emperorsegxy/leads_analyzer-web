@@ -15,6 +15,8 @@ export default defineNuxtConfig({
     // Set NUXT_API_BASE to the layer in front of the engine. Empty means no backend yet.
     apiBase: '',
     apiToken: '',
+    // 'leads' takes leads and runs from the API and everything else from the sample. For development.
+    apiCovers: 'all',
     public: {
       // Sample data and one-click sample sign-in. On in development, off in production.
       sampleMode: process.env.NODE_ENV !== 'production',

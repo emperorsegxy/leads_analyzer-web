@@ -1,5 +1,5 @@
 import type { RequestEvent } from 'nuxt/server'
-import { createError, defineHandler, getCookie, getQuery, getRouterParam, sendRedirect, setCookie, useRuntimeConfig } from 'nuxt/server'
+import { createError, defineHandler, getCookie, getQuery, getRouterParam, sendRedirect, setCookie } from 'nuxt/server'
 import type { MailboxProvider, MailboxTokens } from '#shared/contract'
 import { can } from '#shared/contract'
 
@@ -39,8 +39,7 @@ export default defineHandler(async (event) => {
     return sendRedirect(event, `${back}?mailbox=connected`)
   }
   const failed = (event: RequestEvent) => sendRedirect(event, `${back}?mailbox=failed`)
-  const config = useRuntimeConfig()
-  if (config.public.sampleMode && !config.apiBase) return finish(event, me.member.email, null)
+  if (usesSamplePeople()) return finish(event, me.member.email, null)
 
   const scopes = [SEND[provider as MailboxProvider], ...(tracksReplies ? [READ[provider as MailboxProvider]] : [])]
   const toTokens = (t: { access_token: string, refresh_token?: string, expires_in?: number }): MailboxTokens => ({ accessToken: t.access_token, refreshToken: t.refresh_token, expiresIn: t.expires_in })

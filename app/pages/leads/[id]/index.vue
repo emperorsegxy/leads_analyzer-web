@@ -5,7 +5,7 @@ import { STEPS } from '#shared/contract'
 const id = String(useRoute().params.id)
 const { allowed } = useWorkspace()
 const { show } = useToast()
-const { ready, run, error, refresh } = useRun(id)
+const { ready, run, error, refresh, live, seconds } = useRun(id)
 await ready
 
 const working = computed(() => run.value?.steps.find(s => s.state === 'working')?.id)
@@ -23,8 +23,16 @@ const results = computed(() => run.value!.results)
 
 const status = computed(() => {
   if (!run.value) return ''
-  const time = clock(run.value.seconds)
-  return { running: `${time} in`, stopped: `Stopped after scoring, ${time}`, finished: `Finished in ${time}`, failed: 'Something went wrong' }[run.value.state]
+  const time = clock(seconds.value)
+  return { queued: 'Waiting for its turn', running: `${time} in`, stopped: `Stopped after scoring, ${time}`, finished: `Finished in ${time}`, failed: 'Something went wrong' }[run.value.state]
+})
+/** For a step that has nothing to show. */
+const idle = computed(() => {
+  const name = STEPS[index.value]!.name
+  if (run.value!.state === 'stopped') return { title: `${name} wasn’t needed`, note: 'The run stopped after scoring.', back: 'See the score' }
+  if (run.value!.state === 'failed') return { title: `${name} didn’t finish`, note: 'The run ended before this step was done.', back: null }
+  if (!index.value) return { title: 'This lead is next in line', note: 'It starts by itself when another run finishes.', back: null }
+  return { title: `${name} hasn’t started`, note: `It begins when ${STEPS[index.value - 1]!.name} is finished.`, back: 'Go to the live step' }
 })
 const head = computed<{ title: string, note?: string }>(() => {
   const r = results.value
@@ -66,7 +74,7 @@ async function runAgain() {
           <div class="row"><UserAvatar :name="run.lead.company" color="blue" :size="52" class="square" /><div><h1>{{ run.lead.company }}</h1><p class="muted">{{ run.contact.name }}, {{ run.contact.title }}</p></div></div>
           <div class="actions">
             <span class="muted" role="status">{{ status }}</span>
-            <button v-if="run.state !== 'running' && run.lead.status !== 'sent' && allowed('research')" type="button" class="btn" :class="{ primary: run.state !== 'finished' }" :aria-expanded="changing" @click="changing = !changing"><AppIcon name="retry" :size="17" />{{ run.state === 'stopped' ? 'Change the pass mark' : 'Run again' }}</button>
+            <button v-if="!live && run.lead.status !== 'sent' && allowed('research')" type="button" class="btn" :class="{ primary: run.state !== 'finished' }" :aria-expanded="changing" @click="changing = !changing"><AppIcon name="retry" :size="17" />{{ run.state === 'stopped' ? 'Change the pass mark' : 'Run again' }}</button>
             <span v-if="run.state === 'finished'" class="celebrate"><ColourBurst /><NuxtLink :to="`/leads/${id}/review`" class="btn primary"><AppIcon name="mail" :size="19" />{{ run.lead.status === 'sent' ? 'See the email' : 'Review the email' }}</NuxtLink></span>
           </div>
         </div>
@@ -80,7 +88,7 @@ async function runAgain() {
         <section class="card panel">
           <Transition name="swap" mode="out-in">
             <WorkingPanel v-if="step.state === 'working'" :key="`working-${step.id}`" :step="step" :color="color" :company="run.lead.company" />
-            <div v-else-if="step.state === 'waiting'" :key="`waiting-${step.id}`" class="waiting"><IconTile :icon="step.id" :color="color" :size="72" /><h2>{{ STEPS[index]!.name }} {{ run.state === 'stopped' ? 'wasn’t needed' : 'hasn’t started' }}</h2><p class="muted">{{ run.state === 'stopped' ? 'The run stopped after scoring.' : `It begins when ${STEPS[index - 1]?.name} is finished.` }}</p><button type="button" class="btn" @click="picked = null">{{ run.state === 'stopped' ? 'See the score' : 'Go to the live step' }}</button></div>
+            <div v-else-if="step.state === 'waiting'" :key="`waiting-${step.id}`" class="waiting"><IconTile :icon="step.id" :color="color" :size="72" /><h2>{{ idle.title }}</h2><p class="muted">{{ idle.note }}</p><button v-if="idle.back" type="button" class="btn" @click="picked = null">{{ idle.back }}</button></div>
             <div v-else :key="step.id">
               <PanelHead :icon="step.id" :color="color" :title="head.title" :note="head.note" />
               <ResearchResult v-if="step.id === 'research' && results.research" :result="results.research" />

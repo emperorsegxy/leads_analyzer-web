@@ -15,6 +15,7 @@ const items = computed(() => props.line ? [{ name: 'This line', icon: 'mail' as 
     <h2>Where this line came from</h2>
     <p class="muted">Tap any underlined line to trace it back.</p>
     <ol :key="line?.id"><li v-for="(item, i) in items" :key="i" :style="{ animationDelay: `${i * 0.1}s` }"><span class="rail"><IconTile :icon="item.icon" :color="item.color" :size="44" /></span><span class="text"><b>{{ item.name }}</b><span>{{ item.text }}</span></span></li></ol>
+    <p v-if="line && !line.trail.length" class="muted">No source is recorded for this line yet.</p>
   </aside>
 </template>
 

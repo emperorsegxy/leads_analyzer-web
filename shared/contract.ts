@@ -97,7 +97,7 @@ export interface MailboxTokens { accessToken: string, refreshToken?: string, exp
 
 // ── Leads and dashboard ──────────────────────────────────────────────
 
-export type LeadStatus = 'ready' | 'needs-edits' | 'running' | 'sent' | 'not-a-fit'
+export type LeadStatus = 'ready' | 'needs-edits' | 'running' | 'sent' | 'not-a-fit' | 'failed'
 
 export interface Lead {
   id: string
@@ -198,7 +198,8 @@ export interface StepResults {
 export interface Run {
   lead: Lead
   contact: { name: string, title: string, email: string }
-  state: 'running' | 'stopped' | 'finished' | 'failed'
+  /** `queued` means other runs are using every worker. */
+  state: 'queued' | 'running' | 'stopped' | 'finished' | 'failed'
   /** Why it failed, in words a person can act on. */
   problem: string | null
   passMark: number

@@ -42,7 +42,7 @@ const save = () => run(async () => {
 })
 const check = () => run(async () => {
   review.value = await $fetch<Review>(`/api/leads/${id}/email/check`, { method: 'POST' })
-  show(review.value.checks === 'passed' ? 'Passed all nine checks' : 'Some checks still fail')
+  show(review.value.checks === 'passed' ? 'Passed its checks' : 'Some checks still fail')
 })
 const rewrite = () => run(async () => {
   await $fetch(`/api/leads/${id}/email/rewrite`, { method: 'POST', body: { note: note.value } })
@@ -107,7 +107,7 @@ onMounted(() => {
 
       <div class="cols">
         <article class="card letter" :class="{ leaving }">
-          <header><UserAvatar :name="review.to.name" color="pink" :size="46" /><div class="grow"><b>{{ review.subject }}</b><span class="small muted">{{ mailbox ? `From ${mailbox.email} to ` : 'To ' }}{{ review.to.name }}, {{ review.to.email }}</span></div><BaseChip :color="review.checks === 'passed' ? 'green' : review.checks === 'stale' ? 'amber' : 'coral'">{{ { passed: 'Passed every check', stale: 'Needs checking', failed: `Missed ${review.failedChecks.join(', ')}` }[review.checks] }}</BaseChip></header>
+          <header><UserAvatar :name="review.to.name" color="pink" :size="46" /><div class="grow"><b>{{ review.subject }}</b><span class="small muted">{{ mailbox ? `From ${mailbox.email} to ` : 'To ' }}{{ review.to.name }}, {{ review.to.email }}</span></div><BaseChip :color="review.checks === 'passed' ? 'green' : review.checks === 'stale' ? 'amber' : 'coral'">{{ { passed: 'Passed its checks', stale: 'Needs checking', failed: `Missed ${review.failedChecks.join(', ')}` }[review.checks] }}</BaseChip></header>
           <form v-if="mode === 'edit'" class="editing" @submit.prevent="save"><textarea v-for="(l, i) in draft" :key="l.id" v-model="l.text" class="field" rows="3" :aria-label="`Line ${i + 1}`" required /><div class="wrap-row"><button class="btn primary" :disabled="busy || draft.some(l => !l.text.trim())">Save changes</button><button type="button" class="btn" @click="mode = 'read'">Cancel</button></div></form>
           <div v-else class="body">
             <p>{{ review.greeting }}</p>

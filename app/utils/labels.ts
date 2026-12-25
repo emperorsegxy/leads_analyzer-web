@@ -31,6 +31,7 @@ export const statusLabels: Record<LeadStatus, { name: string, color: Color | 'gr
   'running': { name: 'Running', color: 'blue' },
   'sent': { name: 'Sent', color: 'grey' },
   'not-a-fit': { name: 'Not a fit', color: 'amber' },
+  'failed': { name: 'Didn’t finish', color: 'coral' },
 }
 
 export const initials = (name: string) => name.split(/\s+/).filter(w => /^\p{L}/u.test(w)).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'

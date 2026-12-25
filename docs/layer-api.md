@@ -1,6 +1,6 @@
 # API for the layer in front of the engine
 
-What the web app expects once `NUXT_API_BASE` is set. The exact shapes are the TypeScript types in `shared/contract.ts`, and the calls are in `server/utils/httpBackend.ts`. If you'd rather use other paths, change that one file.
+What the web app expects once `NUXT_API_BASE` is set. `leads-analyzer-api` provides the leads, runs and dashboard calls. Editing and sending emails, people, teams and mailboxes are still to come. The exact shapes are the TypeScript types in `shared/contract.ts`, and the calls are in `server/utils/httpBackend.ts`. If you'd rather use other paths, change that one file.
 
 Every call carries `Authorization: Bearer <NUXT_API_TOKEN>`. The app has already checked who is signed in and what their role allows. Return `404` when something doesn't exist, and `409` or `422` with `{ "message": "…" }` when a rule is broken. That message is shown to the person as written.
 
@@ -9,10 +9,24 @@ Every call carries `Authorization: Bearer <NUXT_API_TOKEN>`. The app has already
 | Call | Does | Returns |
 | --- | --- | --- |
 | `GET /leads` | All leads, newest first | `Lead[]` |
-| `POST /leads` | Saves the lead and starts its run. Body: `LeadInput` and `ownerId` | `Lead` |
-| `GET /leads/:id/run` | Where the run is and what it has found. Asked for every second while it runs | `Run` |
+| `POST /leads` | Saves the lead and starts its run. Body: `LeadInput`, `ownerId` and `sender: { name }`, who the email is signed by | `Lead` |
+| `GET /leads/:id/run` | Where the run is and what it has found | `Run` |
+| `GET /leads/:id/run/events` | Live updates. See below | `Run` events |
 | `POST /leads/:id/run` | Runs again from the start. Body: `{ passMark }` | `Run` |
 | `GET /dashboard?team=:id` | The dashboard's numbers and lists | `Dashboard` |
+
+### Live updates
+
+`GET /leads/:id/run/events` answers with server-sent events (`text/event-stream`). Nothing polls.
+
+- Send the whole `Run` as `data:` when someone connects, and again each time it changes. A dropped connection then never leaves a screen out of date.
+- Close the stream after sending a run that has ended.
+- Send a comment line at least every 30 seconds, so proxies keep the connection open.
+- Return `404` before the stream opens if the lead doesn't exist.
+
+The web app passes the stream on to the browser and closes it every five minutes. The browser reconnects by itself, and the web app checks the person's access again each time.
+
+A `Run` can be `queued` while every worker is busy. Its lead still has the status `running`.
 
 ## The email
 
@@ -30,23 +44,20 @@ Every call carries `Authorization: Bearer <NUXT_API_TOKEN>`. The app has already
 
 | In `Run.results` | Engine model | Notes |
 | --- | --- | --- |
-| `research` | Research report and `RecentSignals` | Both are text today. Signals need splitting into date, text and source |
+| `research` | Research report and `RecentSignals` | Both are text, so signals are split into date, text and source |
 | `qualify` | `LeadScore` | Use the total the flow recomputes, not the model's own |
 | `pains` | `BuyerPainProfile` | Operational and strategic pains in one list |
 | `rank` | `PainPriorityMap` | `impact` is `buyer_impact_score`, `fit` is `service_opportunity_score` |
 | `match` | `ServiceRecommendation` | `avoided` is `services_to_avoid` |
-| `write` | `OutreachEmail`, once per attempt | The flow only keeps the best draft in its state today |
+| `write` | `OutreachEmail`, once per attempt | One per `write` event |
 | `check` | `ValidationResult`, once per attempt | Use the engine's pass rule: every blocking check, and two of the three tone checks |
 | `Review.confirmations` | `reviewer_warnings` | One entry per warning, such as a disputed job title or a sender's name matching someone at the lead |
 | `EmailLine.trail` | Not produced yet | The writer needs to return each line with the pain, signal and source behind it |
 
-## What the engine needs first
+## What the engine still needs
 
-1. **Contact email** in the lead payload.
-2. **The sender per run**, passed as `sender_name`, `sender_title` and `sender_company`, not read from `.env`.
-3. **A progress event** when each step starts and finishes. The flow only prints today.
-4. **A separate output folder per run.** Each run clears `output/`, so two at once would overwrite each other.
-5. **Entry points** to run only Write and Check, for rewrites and rechecks.
+1. **Entry points** to run only Write and Check, for rewrites and rechecks.
+2. **The pain, signal and source behind each line** of the email, for `EmailLine.trail`.
 
 ## Everything else
 

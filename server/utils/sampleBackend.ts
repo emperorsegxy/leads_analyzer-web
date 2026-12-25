@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises'
 import type { Lead, Member, TeamInput, WaitingItem } from '#shared/contract'
 import { COLORS } from '#shared/contract'
 import type { LeadRecord } from '../data/sample'
@@ -5,6 +6,8 @@ import { createSampleData } from '../data/sample'
 import type { Backend } from './backend'
 import { RuleError } from './backend'
 import { progressOf, toLead, toReview, toRun } from './sampleRuns'
+
+const LOOK_MS = 200
 
 /** Keeps everything in memory, so a restart puts the sample back. */
 export function createSampleBackend(data = createSampleData(), clock = Date.now): Backend {
@@ -112,6 +115,19 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
       if (!lead) return null
       lead.startedAt ??= clock()
       return toRun(lead, teamFor(lead), clock())
+    },
+    async* watchRun(id, signal) {
+      findLead(id)
+      let sent = ''
+      // The sample works itself out from the clock, so it has to be looked at to change.
+      while (!signal.aborted) {
+        const run = (await this.run(id))!
+        const now = JSON.stringify({ ...run, seconds: 0 })
+        if (now !== sent) yield run
+        if (run.state !== 'running') return
+        sent = now
+        await setTimeout(LOOK_MS, undefined, { signal }).catch(() => {})
+      }
     },
     async rerun(id, passMark) {
       const lead = findLead(id)

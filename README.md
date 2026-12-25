@@ -33,7 +33,11 @@ npm run build
 
 ## Connect your layer
 
-Copy `.env.example` to `.env`, then set `NUXT_API_BASE` and `NUXT_API_TOKEN`. Sample data switches off as soon as `NUXT_API_BASE` is set, and it's always off in production unless you turn it on.
+Copy `.env.example` to `.env`, then set `NUXT_API_BASE` and `NUXT_API_TOKEN`.
+
+`leads-analyzer-api` only covers leads and runs so far. In development, set `NUXT_API_COVERS=leads` to use it for those and keep the sample people, teams and one-click sign-in. Without that setting, sample data switches off as soon as `NUXT_API_BASE` is set, and it's always off in production unless you turn it on.
+
+While a run is going, the browser keeps one connection open and the server sends each change down it (server-sent events). Host this app somewhere that keeps long connections open, not on short-lived serverless functions.
 
 The browser only talks to this app's own `/api` routes. They check who is signed in and what their role allows, then call your layer. Your layer should accept calls only from this app.
 
