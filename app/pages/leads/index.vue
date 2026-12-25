@@ -31,7 +31,7 @@ const owner = (lead: Lead) => members.value?.find(m => m.id === lead.ownerId)
 .filter { width: min(440px, 100%); }
 .lead { display: flex; flex-direction: column; gap: 16px; padding: 22px; color: var(--ink); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.square { border-radius: 15px; }
+.avatar.square { border-radius: 15px; }
 .name { display: block; font-size: 18px; }
 .note { display: flex; align-items: center; gap: 9px; text-align: right; }
 </style>

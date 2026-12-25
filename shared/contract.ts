@@ -138,3 +138,108 @@ export interface Me {
   teams: Team[]
   mailbox: Mailbox | null
 }
+
+// ── Starting a run ───────────────────────────────────────────────────
+
+const optionalText = z.string().trim().max(200).default('')
+export const passMarkSchema = z.number().int().min(30).max(90)
+export const leadInputSchema = z.object({
+  company: z.string().trim().min(1, 'Add the company name.').max(120),
+  website: z.string().trim().min(1, 'Add their website.').max(300)
+    .transform(v => /^https?:\/\//i.test(v) ? v : `https://${v}`)
+    .refine(v => URL.canParse(v) && /\.[a-z]{2,}$/i.test(new URL(v).hostname), 'Enter a full website, like example.com.'),
+  contactName: z.string().trim().min(1, 'Add the contact’s name.').max(120),
+  contactTitle: z.string().trim().min(1, 'Add their job title.').max(120),
+  contactEmail: z.email('Enter the contact’s full email address.').trim().toLowerCase(),
+  industry: optionalText,
+  location: optionalText,
+  employees: optionalText,
+  revenue: optionalText,
+  notes: z.string().trim().max(2000).default(''),
+  passMark: passMarkSchema,
+})
+export type LeadInput = z.output<typeof leadInputSchema>
+export type LeadDraft = z.input<typeof leadInputSchema>
+export const rerunSchema = z.object({ passMark: passMarkSchema })
+
+// ── A run and what each step found ───────────────────────────────────
+
+export type StepId = (typeof STEPS)[number]['id']
+export interface AgentProgress { role: string, activity: string, state: 'waiting' | 'working' | 'done' }
+export interface StepProgress {
+  id: StepId
+  state: 'waiting' | 'working' | 'done'
+  agents: AgentProgress[]
+  /** Shown under the step: "83 of 100". */
+  result: string | null
+  /** One line for the running list of findings. */
+  finding: string | null
+  seconds: number | null
+}
+
+export interface Signal { date: string, text: string, source: string, url: string | null, kind: 'news' | 'launch' | 'hire' | 'post' }
+export interface Fact { label: string, value: string, state: 'sourced' | 'unverified' | 'disputed' | 'missing', source: string | null, kind: 'place' | 'age' | 'people' | 'money' }
+export interface Pain { id: string, name: string, cost: string, evidence: 'observed' | 'inferred' }
+export interface RankedPain { painId: string, impact: number, fit: number, priority: number, services: string[] }
+export interface ServiceMatch { name: string, fit: number, impact: number, why: string }
+export interface Draft { number: number, subject: string, opening: string, kept: boolean, note: string }
+export interface Check { id: string, name: string, question: string, score: number, passed: boolean }
+
+export interface StepResults {
+  research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[] }
+  qualify: { total: number, summary: string, criteria: { id: string, name: string, score: number, why: string }[] }
+  pains: { items: Pain[] }
+  rank: { leadPainId: string, items: RankedPain[] }
+  match: { painId: string, best: ServiceMatch, others: ServiceMatch[], avoided: string[], avoidedWhy: string }
+  write: { drafts: Draft[] }
+  check: { drafts: { number: number, checks: Check[] }[] }
+}
+
+export interface Run {
+  lead: Lead
+  contact: { name: string, title: string, email: string }
+  state: 'running' | 'stopped' | 'finished' | 'failed'
+  /** Why it failed, in words a person can act on. */
+  problem: string | null
+  passMark: number
+  /** Seconds so far, or in total once it has ended. */
+  seconds: number
+  steps: StepProgress[]
+  results: Partial<StepResults>
+  /** True when the content is invented rather than researched. */
+  sample: boolean
+}
+
+// ── The email ────────────────────────────────────────────────────────
+
+export interface TrailItem { kind: 'pain' | 'signal' | 'source' | 'service' | 'ask' | 'yours', text: string }
+export interface EmailLine {
+  id: string
+  text: string
+  /** Lines with the same paragraph number sit together. */
+  paragraph: number
+  trail: TrailItem[]
+}
+export interface Review {
+  leadId: string
+  company: string
+  to: { name: string, email: string }
+  subject: string
+  greeting: string
+  lines: EmailLine[]
+  signOff: string[]
+  /** Things only a person can confirm before it goes. */
+  confirmations: { id: string, title: string, detail: string }[]
+  /** `stale` once someone edits the email; it has to be checked again before sending. */
+  checks: 'passed' | 'failed' | 'stale'
+  failedChecks: string[]
+  sentAt: string | null
+  sample: boolean
+}
+
+export const emailEditSchema = z.object({
+  lines: z.array(z.object({ id: z.string(), text: z.string().trim().min(1, 'A line can’t be empty.').max(1000) })).min(1),
+})
+export type EmailEdit = z.infer<typeof emailEditSchema>
+export const rewriteSchema = z.object({ note: z.string().trim().min(1, 'Say what to change.').max(500) })
+export const sendSchema = z.object({ confirmed: z.array(z.string()) })

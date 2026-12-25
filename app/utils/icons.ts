@@ -31,6 +31,19 @@ export const icons = {
   plus: 'M12 5v14M5 12h14',
   tick: 'M5 12.5l4.5 4.5L19 7',
   next: 'M9 5l7 7l-7 7',
+  back: 'M15 5l-7 7l7 7',
+  cross: 'M6 6l12 12M18 6L6 18',
+  warning: 'M12 4l9 16H3zM12 10v4M12 17v.5',
+  link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  retry: 'M4 12a8 8 0 1 1 2.5 5.8M4 20v-4.5h4.5',
+  home: 'M4 11l8-7l8 7v9H4zM10 20v-6h4v6',
+  person: 'M12 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M5 20a7 7 0 0 1 14 0',
+  badge: 'M5 8h14v12H5zM9 8V5h6v3M5 13h14',
+  pin: 'M12 21c5-5 7-8 7-11a7 7 0 0 0-14 0c0 3 2 6 7 11M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5',
+  coin: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M14.5 9.5c-.6-1-4.7-1.3-4.7.7c0 2.2 4.9 1 4.9 3.2c0 2-4.3 1.7-5 .6M12 7v10',
+  horn: 'M4 10v4h3l8 4V6l-8 4zM18 9.5a4 4 0 0 1 0 5',
+  note: 'M5 4h14v16H5zM9 9h6M9 13h6',
 } as const
 
 export type IconName = keyof typeof icons

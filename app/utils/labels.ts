@@ -37,3 +37,11 @@ export const initials = (name: string) => name.split(/\s+/).filter(w => /^\p{L}/
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 /** The message our own API wrote for people, or a plain fallback. */
 export const errorText = (error: unknown) => (error as { data?: { message?: string } })?.data?.message || 'That didn’t work. Check your connection and try again.'
+
+export function clock(seconds: number) {
+  const minutes = Math.floor(seconds / 60)
+  return minutes ? `${minutes} min ${seconds % 60} s` : `${seconds} s`
+}
+export const longDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+/** What to say when someone comes back from connecting their mailbox. */
+export const mailboxNews: Record<string, string> = { connected: 'Mailbox connected', mismatch: 'Connect the mailbox you sign in with.', failed: 'The mailbox didn’t connect. Try again.' }

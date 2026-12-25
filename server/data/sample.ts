@@ -1,4 +1,4 @@
-import type { Invite, Lead, Mailbox, Member, Service, SignInSettings, Team } from '#shared/contract'
+import type { Invite, LeadInput, Mailbox, Member, Service, SignInSettings, Team } from '#shared/contract'
 
 // Invented companies and people. Service names come from the 3GS catalogue.
 
@@ -10,6 +10,26 @@ const LINES = [
   ['Growth Partner', 'Market Entry Partner', 'Partnership Accelerator', 'Revenue Engine', 'Merchant Growth Program', 'Investor Readiness Program', 'Fractional CGO'],
 ] as const
 
+/** A stored lead. Its status, score and progress come from its run. */
+export interface LeadRecord {
+  id: string
+  input: LeadInput
+  ownerId: string
+  score: number
+  offer: string | null
+  /** Milliseconds. Null means the run waits for someone to open it. */
+  startedAt: number | null
+  /** Steps that were already finished when the clock started. */
+  head: number
+  /** Real step times, for runs that finished before the sample began. */
+  seconds: number[] | null
+  rewrites: string[]
+  edits: Record<string, string>
+  checks: 'passed' | 'failed' | 'stale'
+  sentAt: string | null
+  isNew: boolean
+}
+
 export interface SampleData {
   workspace: { name: string, domain: string }
   services: Service[]
@@ -18,7 +38,7 @@ export interface SampleData {
   invites: Invite[]
   signIn: SignInSettings
   mailboxes: Record<string, Mailbox>
-  leads: Lead[]
+  leads: LeadRecord[]
 }
 
 export const createSampleData = (): SampleData => ({
@@ -41,13 +61,26 @@ export const createSampleData = (): SampleData => ({
   signIn: { providers: ['google', 'microsoft', 'okta'], workDomainOnly: true, inviteOnly: true },
   mailboxes: {},
   leads: [
-    { id: 'lumeva', company: 'Lumeva Homes', contact: 'Adaeze Bello', score: 83, offer: 'Partner Finder™', stepsDone: 7, status: 'ready', note: '2 to confirm', ownerId: 'chidi', teamId: 'partnerships' },
-    { id: 'basira', company: 'Basira Health', contact: 'Dr Halima Sani', score: 68, offer: null, stepsDone: 3, status: 'running', note: 'About 5 min left', ownerId: 'zainab', teamId: null },
-    { id: 'orchid', company: 'Orchid Freight', contact: 'Femi Okoro', score: 71, offer: 'Revenue Engine™', stepsDone: 7, status: 'ready', note: 'All clear', ownerId: 'chidi', teamId: 'partnerships' },
-    { id: 'sunpath', company: 'Sunpath Energy', contact: 'Kunle Ade', score: null, offer: null, stepsDone: 0, status: 'running', note: 'Just started', ownerId: 'zainab', teamId: null },
-    { id: 'quillstone', company: 'Quillstone Pay', contact: 'Ngozi Eze', score: 78, offer: 'Google My Name™', stepsDone: 7, status: 'sent', note: 'Yesterday', ownerId: 'ife', teamId: 'visibility' },
-    { id: 'tola-finch', company: 'Tola & Finch Studio', contact: 'Tola Finch', score: 45, offer: null, stepsDone: 2, status: 'not-a-fit', note: 'Under your 60', ownerId: 'ife', teamId: null },
-    { id: 'kestrel', company: 'Kestrel Foods', contact: 'Amaka Obi', score: 74, offer: 'Market Mapper™', stepsDone: 7, status: 'ready', note: '1 to confirm', ownerId: 'tobi', teamId: 'intelligence' },
-    { id: 'marlow', company: 'Marlow Clinics', contact: 'Dr Seun Bassey', score: 66, offer: 'Growth Partner™', stepsDone: 7, status: 'needs-edits', note: 'Ten drafts tried', ownerId: 'chidi', teamId: 'partnerships' },
+    lead('lumeva', 'Lumeva Homes', 'Adaeze Bello', 'Managing Director', 'chidi', 83, 'Partner Finder™', 7, { industry: 'Real estate', location: 'Lagos, Nigeria', employees: '11 to 50' }),
+    lead('basira', 'Basira Health', 'Dr Halima Sani', 'Chief Operating Officer', 'zainab', 68, 'Partnership Accelerator™', 3, { industry: 'Healthcare', location: 'Kano, Nigeria' }),
+    lead('orchid', 'Orchid Freight', 'Femi Okoro', 'Commercial Director', 'chidi', 71, 'Revenue Engine™', 7, { industry: 'Logistics', location: 'Lagos, Nigeria' }),
+    lead('sunpath', 'Sunpath Energy', 'Kunle Ade', 'Founder', 'zainab', 76, 'Partner Finder™', 0, { industry: 'Energy', location: 'Abuja, Nigeria' }),
+    { ...lead('quillstone', 'Quillstone Pay', 'Ngozi Eze', 'Head of Growth', 'ife', 78, 'Google My Name™', 7, { industry: 'Payments', location: 'Lagos, Nigeria' }), sentAt: '2026-12-24T14:05:00.000Z' },
+    lead('tola-finch', 'Tola & Finch Studio', 'Tola Finch', 'Creative Director', 'ife', 45, null, 2, { industry: 'Design', location: 'Ibadan, Nigeria', employees: '2 to 10' }),
+    lead('kestrel', 'Kestrel Foods', 'Amaka Obi', 'Sales Director', 'tobi', 74, 'Market Mapper™', 7, { industry: 'Food', location: 'Enugu, Nigeria' }),
+    { ...lead('marlow', 'Marlow Clinics', 'Dr Seun Bassey', 'Medical Director', 'chidi', 66, 'Growth Partner™', 7, { industry: 'Healthcare', location: 'Port Harcourt, Nigeria' }), checks: 'failed' },
   ],
 })
+
+/** From a real run of the engine. */
+export const TYPICAL_SECONDS = [306, 17, 159, 82, 85, 98, 82]
+
+function lead(id: string, company: string, contactName: string, contactTitle: string, ownerId: string, score: number, offer: string | null, done: number, extra: Partial<LeadInput>): LeadRecord {
+  const domain = `${slug(company)}.example`
+  const finished = done === 7 || score < 60
+  return {
+    id, ownerId, score, offer, head: done, startedAt: finished ? 0 : null, seconds: finished ? TYPICAL_SECONDS.slice(0, done) : null,
+    input: { company, website: `https://${domain}`, contactName, contactTitle, contactEmail: `${slug(contactName.replace(/^dr /i, '').split(' ')[0]!)}@${domain}`, industry: '', location: '', employees: '', revenue: '', notes: '', passMark: 60, ...extra },
+    rewrites: [], edits: {}, checks: 'passed', sentAt: null, isNew: false,
+  }
+}
