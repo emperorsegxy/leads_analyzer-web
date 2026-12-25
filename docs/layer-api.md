@@ -12,8 +12,14 @@ Every call carries `Authorization: Bearer <NUXT_API_TOKEN>`. The app has already
 | `POST /leads` | Saves the lead and starts its run. Body: `LeadInput`, `ownerId` and `sender: { name }`, who the email is signed by | `Lead` |
 | `GET /leads/:id/run` | Where the run is and what it has found | `Run` |
 | `GET /leads/:id/run/events` | Live updates. See below | `Run` events |
-| `POST /leads/:id/run` | Runs again from the start. Body: `{ passMark }` | `Run` |
+| `POST /leads/:id/run` | Runs again, from the start or from a later step. Body: `{ passMark, start }`. See below | `Run` |
 | `GET /dashboard?team=:id` | The dashboard's numbers and lists | `Dashboard` |
+
+### Running again from a step
+
+`POST /leads/:id/run` takes `{ passMark, start }`. `start` is the step to run from, and every step before it is kept from an earlier run. `Run.startingPoints` lists the steps that can be chosen, with when the evidence was found and the score. It is empty while a run is going.
+
+Refuse with `409` and a message when an earlier step has no saved result, or when `start` comes after Qualify and the saved score is under the pass mark. Steps that were kept have `reused: true`.
 
 ### Live updates
 

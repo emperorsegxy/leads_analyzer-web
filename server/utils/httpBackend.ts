@@ -49,7 +49,7 @@ export function createHttpBackend(baseURL: string, token: string): Backend {
       if (!reply.ok || !reply.body) throw new Error(`Live updates answered ${reply.status}`)
       yield* readEvents<Run>(reply.body)
     },
-    rerun: (id, passMark) => call(`/leads/${at(id)}/run`, 'POST', { passMark }),
+    rerun: (id, input) => call(`/leads/${at(id)}/run`, 'POST', input),
     review: (id, reader) => orNull(call(`/leads/${at(id)}/email?as=${at(reader.id)}`)),
     saveEmail: (id, edit, editor) => call(`/leads/${at(id)}/email`, 'PUT', { ...edit, memberId: editor.id }),
     checkEmail: (id, editor) => call(`/leads/${at(id)}/email/check`, 'POST', { memberId: editor.id }),

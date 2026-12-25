@@ -1,6 +1,6 @@
 import { setTimeout } from 'node:timers/promises'
 import type { Lead, Member, TeamInput, WaitingItem } from '#shared/contract'
-import { COLORS } from '#shared/contract'
+import { COLORS, STEPS } from '#shared/contract'
 import type { LeadRecord } from '../data/sample'
 import { createSampleData } from '../data/sample'
 import type { Backend } from './backend'
@@ -129,11 +129,15 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
         await setTimeout(LOOK_MS, undefined, { signal }).catch(() => {})
       }
     },
-    async rerun(id, passMark) {
+    async rerun(id, { passMark, start }) {
       const lead = findLead(id)
+      const head = STEPS.findIndex(s => s.id === start)
       if (progressOf(lead, clock()).state === 'running') throw new RuleError('This run is still going.')
       if (lead.sentAt) throw new RuleError('This email has already been sent.')
-      Object.assign(lead, { input: { ...lead.input, passMark }, startedAt: clock(), head: 0, seconds: null, rewrites: [], edits: {}, checks: 'passed', offer: lead.offer ?? 'Partnership Accelerator™' })
+      if (head > progressOf(lead, clock()).done) throw new RuleError('The steps before that one haven’t finished yet. Start from an earlier step.')
+      if (head >= 2 && lead.score < passMark) throw new RuleError(`This lead scored ${lead.score}, under ${passMark}. Lower the pass mark, or score it again.`)
+      const draft = start === 'check' ? {} : { rewrites: [], edits: {} }
+      Object.assign(lead, { ...draft, input: { ...lead.input, passMark }, startedAt: clock(), head, reused: head, seconds: null, checks: 'passed', offer: lead.offer ?? 'Partnership Accelerator™' })
       return toRun(lead, teamFor(lead), clock())
     },
 

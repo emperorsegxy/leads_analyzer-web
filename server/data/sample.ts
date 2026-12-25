@@ -21,6 +21,8 @@ export interface LeadRecord {
   startedAt: number | null
   /** Steps that were already finished when the clock started. */
   head: number
+  /** Steps kept from the run before, when someone ran it again part of the way through. */
+  reused?: number
   /** Real step times, for runs that finished before the sample began. */
   seconds: number[] | null
   rewrites: string[]

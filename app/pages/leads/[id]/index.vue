@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { StepId } from '#shared/contract'
+import type { RerunInput, StepId } from '#shared/contract'
 import { STEPS } from '#shared/contract'
 
 const id = String(useRoute().params.id)
@@ -50,13 +50,12 @@ const head = computed<{ title: string, note?: string }>(() => {
   }[chosen.value]
 })
 
-const passMark = ref(run.value?.passMark ?? 60)
 const changing = ref(false)
 const restarting = ref(false)
-async function runAgain() {
+async function runAgain(body: RerunInput) {
   restarting.value = true
   try {
-    run.value = await $fetch(`/api/leads/${id}/run`, { method: 'POST', body: { passMark: passMark.value } })
+    run.value = await $fetch(`/api/leads/${id}/run`, { method: 'POST', body })
     picked.value = null
     changing.value = false
   }
@@ -74,7 +73,7 @@ async function runAgain() {
           <div class="row"><UserAvatar :name="run.lead.company" color="blue" :size="52" class="square" /><div><h1>{{ run.lead.company }}</h1><p class="muted">{{ run.contact.name }}, {{ run.contact.title }}</p></div></div>
           <div class="actions">
             <span class="muted" role="status">{{ status }}</span>
-            <button v-if="!live && run.lead.status !== 'sent' && allowed('research')" type="button" class="btn" :class="{ primary: run.state !== 'finished' }" :aria-expanded="changing" @click="changing = !changing"><AppIcon name="retry" :size="17" />{{ run.state === 'stopped' ? 'Change the pass mark' : 'Run again' }}</button>
+            <button v-if="!live && run.lead.status !== 'sent' && allowed('research')" type="button" class="btn" :class="{ primary: run.state !== 'finished' }" :aria-expanded="changing" @click="changing = !changing"><AppIcon name="retry" :size="17" />Run again</button>
             <span v-if="run.state === 'finished'" class="celebrate"><ColourBurst /><NuxtLink :to="`/leads/${id}/review`" class="btn primary"><AppIcon name="mail" :size="19" />{{ run.lead.status === 'sent' ? 'See the email' : 'Review the email' }}</NuxtLink></span>
           </div>
         </div>
@@ -82,7 +81,7 @@ async function runAgain() {
         <p v-if="run.problem" class="problem" role="alert">{{ run.problem }}</p>
       </section>
 
-      <Transition name="pop"><form v-if="changing" class="card again" @submit.prevent="runAgain"><PassMarkCard v-model="passMark" :busy="restarting" action="Run again from the start" /></form></Transition>
+      <Transition name="pop"><RestartCard v-if="changing" :run="run" :busy="restarting" @start="runAgain" /></Transition>
 
       <div class="cols">
         <section class="card panel">
@@ -90,7 +89,7 @@ async function runAgain() {
             <WorkingPanel v-if="step.state === 'working'" :key="`working-${step.id}`" :step="step" :color="color" :company="run.lead.company" />
             <div v-else-if="step.state === 'waiting'" :key="`waiting-${step.id}`" class="waiting"><IconTile :icon="step.id" :color="color" :size="72" /><h2>{{ idle.title }}</h2><p class="muted">{{ idle.note }}</p><button v-if="idle.back" type="button" class="btn" @click="picked = null">{{ idle.back }}</button></div>
             <div v-else :key="step.id">
-              <PanelHead :icon="step.id" :color="color" :title="head.title" :note="head.note" />
+              <PanelHead :icon="step.id" :color="color" :title="head.title" :note="step.reused ? `Kept from an earlier run. ${head.note}` : head.note" />
               <ResearchResult v-if="step.id === 'research' && results.research" :result="results.research" />
               <QualifyResult v-else-if="step.id === 'qualify' && results.qualify" :result="results.qualify" :pass-mark="run.passMark" />
               <PainsResult v-else-if="step.id === 'pains' && results.pains" :result="results.pains" :ranked="results.rank?.items" />
@@ -118,7 +117,6 @@ h1 { font-size: 26px; }
 .celebrate { position: relative; }
 .celebrate .btn { position: relative; }
 .problem { margin-top: 20px; padding: 14px 18px; border-radius: 16px; background: var(--coral-tint); color: var(--coral); }
-.again { max-width: 420px; margin: 20px auto 0; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; margin-top: 24px; }
 .panel { min-height: 380px; padding: 32px; }
 .waiting { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 316px; text-align: center; }

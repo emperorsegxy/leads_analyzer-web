@@ -80,12 +80,14 @@ export function toRun(lead: LeadRecord, teamId: string | null, now: number): Run
       agents: crew.map(([role, activity], n) => ({ role, activity, state: stepState === 'done' || (stepState === 'working' && n < at) ? 'done' : stepState === 'working' && n === at ? 'working' : 'waiting' })),
       ...(i < done ? RESULT[id](all[id] as never) : { result: null, finding: null }),
       seconds: i < done ? lead.seconds?.[i] ?? Math.round(STEP_MS / 1000) : null,
+      reused: i < (lead.reused ?? 0),
     }
   })
   return {
     lead: toLead(lead, teamId, now),
     contact: { name: lead.input.contactName, title: lead.input.contactTitle, email: lead.input.contactEmail },
     state, problem: null, passMark: lead.input.passMark, seconds, steps, sample: true,
+    startingPoints: state === 'running' ? [] : STEPS.slice(0, done + 1).map(({ id }, i) => ({ step: id, foundAt: null, score: i >= 2 ? lead.score : null })),
     // Only what the finished steps have produced.
     results: Object.fromEntries(STEPS.slice(0, done).map(({ id }) => [id, all[id]])),
   }

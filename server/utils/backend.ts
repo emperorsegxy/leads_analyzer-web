@@ -1,5 +1,5 @@
 import { createError, useRuntimeConfig } from 'nuxt/server'
-import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, Review, Role, Run, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
+import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, RerunInput, Review, Role, Run, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
 
 /** The one seam between this app and your layer in front of the engine. */
 export interface Backend {
@@ -19,7 +19,7 @@ export interface Backend {
   /** The run now, then again each time it changes, until it ends or `signal` stops it. */
   watchRun(leadId: string, signal: AbortSignal): AsyncIterable<Run>
   /** Starts again from the beginning with a different pass mark. */
-  rerun(leadId: string, passMark: number): Promise<Run>
+  rerun(leadId: string, input: RerunInput): Promise<Run>
 
   /** Null until a run has finished. */
   review(leadId: string, reader: Member): Promise<Review | null>

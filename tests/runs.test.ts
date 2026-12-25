@@ -42,9 +42,28 @@ describe('a run', () => {
     const run = (await backend.run(id))!
     expect(run).toMatchObject({ state: 'stopped', lead: { status: 'not-a-fit', stepsDone: 2 } })
     expect(run.results.pains).toBeUndefined()
-    await backend.rerun(id, 60)
+    await backend.rerun(id, { passMark: 60, start: 'research' })
     now += STEP_MS * 7
     expect((await backend.run(id))!.state).toBe('finished')
+  })
+  it('can run again from any finished step, and keeps what came before', async () => {
+    const { id } = await backend.startLead(input, member())
+    expect((await backend.run(id))!.startingPoints).toEqual([])
+    now += STEP_MS * 7
+    expect((await backend.run(id))!.startingPoints.map(p => p.step)).toEqual(STEPS.map(s => s.id))
+    const run = await backend.rerun(id, { passMark: 60, start: 'match' })
+    expect(run.steps.map(s => s.state)).toEqual(['done', 'done', 'done', 'done', 'working', 'waiting', 'waiting'])
+    expect(run.steps.filter(s => s.reused)).toHaveLength(4)
+    now += STEP_MS * 3
+    expect((await backend.run(id))!.state).toBe('finished')
+  })
+  it('reuses the score only when the pass mark allows it', async () => {
+    const { id } = await backend.startLead({ ...input, passMark: 90 }, member())
+    now += STEP_MS * 2
+    expect((await backend.run(id))!.startingPoints.map(p => p.step)).toEqual(['research', 'qualify', 'pains'])
+    await expect(backend.rerun(id, { passMark: 90, start: 'pains' })).rejects.toThrow('scored 72')
+    await expect(backend.rerun(id, { passMark: 60, start: 'rank' })).rejects.toThrow('haven’t finished')
+    expect(await backend.rerun(id, { passMark: 70, start: 'pains' })).toMatchObject({ state: 'running', lead: { stepsDone: 2, score: 72 } })
   })
   it('adds up: the five scores make the total for every sample lead', async () => {
     for (const lead of data.leads) {
