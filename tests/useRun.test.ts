@@ -23,6 +23,7 @@ async function open() {
   vi.stubGlobal('onBeforeUnmount', (f: () => void) => { leave = f })
   vi.stubGlobal('useFetch', () => ({ data: run, error, refresh }))
   vi.stubGlobal('EventSource', Source)
+  vi.stubGlobal('useLive', (await import('../app/composables/useLive')).useLive)
   const { useRun } = await import('../app/composables/useRun')
   return scope.run(() => useRun('acme'))!
 }

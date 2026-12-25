@@ -74,3 +74,16 @@ describe('watching a sample run', () => {
     expect(new Set(states).size).toBe(states.length)
   })
 })
+
+describe('watching a sample email', () => {
+  it('follows a rewrite to the end', async () => {
+    let now = 1_000_000
+    const data = createSampleData()
+    const backend = createSampleBackend(data, () => (now += STEP_MS / 12))
+    const reader = data.members[0]!
+    await backend.rewriteEmail('lumeva', 'Warmer', reader)
+    const seen = await all(backend.watchReview('lumeva', reader, new AbortController().signal))
+    expect([...new Set(seen.map(r => r.job?.step))]).toEqual(['write', 'check', undefined])
+    expect(seen.at(-1)!.checks).toBe('passed')
+  })
+})

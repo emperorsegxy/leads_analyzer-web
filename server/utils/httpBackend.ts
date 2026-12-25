@@ -1,5 +1,5 @@
 import { FetchError } from 'ofetch'
-import type { Run } from '#shared/contract'
+import type { Review, Run } from '#shared/contract'
 import type { Backend } from './backend'
 import { RuleError } from './backend'
 import { readEvents } from './eventStream'
@@ -34,6 +34,13 @@ export function createHttpBackend(baseURL: string, token: string): Backend {
     }
   }
 
+  async function* watch<T>(path: string, signal: AbortSignal): AsyncGenerator<T> {
+    const reply = await fetch(new URL(path, `${baseURL.replace(/\/$/, '')}/`), { signal, headers: { ...headers, Accept: 'text/event-stream' } })
+    if (reply.status === 404) throw new RuleError('That lead no longer exists.', 404)
+    if (!reply.ok || !reply.body) throw new Error(`Live updates answered ${reply.status}`)
+    yield* readEvents<T>(reply.body)
+  }
+
   return {
     me: id => orNull(call(`/members/${at(id)}/me`)),
     memberByEmail: email => orNull(call(`/members/by-email/${at(email)}`)),
@@ -43,17 +50,13 @@ export function createHttpBackend(baseURL: string, token: string): Backend {
     leads: () => call('/leads'),
     startLead: (input, owner) => call('/leads', 'POST', { ...input, ownerId: owner.id, sender: { name: owner.name } }),
     run: id => orNull(call(`/leads/${at(id)}/run`)),
-    async* watchRun(id, signal) {
-      const reply = await fetch(new URL(`leads/${at(id)}/run/events`, `${baseURL.replace(/\/$/, '')}/`), { signal, headers: { ...headers, Accept: 'text/event-stream' } })
-      if (reply.status === 404) throw new RuleError('That lead no longer exists.', 404)
-      if (!reply.ok || !reply.body) throw new Error(`Live updates answered ${reply.status}`)
-      yield* readEvents<Run>(reply.body)
-    },
+    watchRun: (id, signal) => watch<Run>(`leads/${at(id)}/run/events`, signal),
     rerun: (id, input) => call(`/leads/${at(id)}/run`, 'POST', input),
     review: (id, reader) => orNull(call(`/leads/${at(id)}/email?as=${at(reader.id)}`)),
     saveEmail: (id, edit, editor) => call(`/leads/${at(id)}/email`, 'PUT', { ...edit, memberId: editor.id }),
     checkEmail: (id, editor) => call(`/leads/${at(id)}/email/check`, 'POST', { memberId: editor.id }),
-    rewriteEmail: (id, note) => call(`/leads/${at(id)}/email/rewrite`, 'POST', { note }),
+    rewriteEmail: (id, note, editor) => call(`/leads/${at(id)}/email/rewrite`, 'POST', { note, memberId: editor.id }),
+    watchReview: (id, reader, signal) => watch<Review>(`leads/${at(id)}/email/events?as=${at(reader.id)}`, signal),
     sendEmail: (id, confirmed, sender) => call(`/leads/${at(id)}/email/send`, 'POST', { confirmed, memberId: sender.id }),
     services: () => call('/services'),
     members: () => call('/members'),

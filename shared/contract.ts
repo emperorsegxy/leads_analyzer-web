@@ -235,6 +235,17 @@ export interface EmailLine {
   paragraph: number
   trail: TrailItem[]
 }
+/** A check or a rewrite that's under way. */
+export interface EmailJob {
+  kind: 'check' | 'rewrite'
+  /** `queued` means other work is using every worker. */
+  state: 'queued' | 'running'
+  step: 'write' | 'check'
+  /** Which new draft it's on, from 1. */
+  draft: number
+  agents: AgentProgress[]
+  seconds: number
+}
 export interface Review {
   leadId: string
   company: string
@@ -248,11 +259,17 @@ export interface Review {
   /** `stale` once someone edits the email; it has to be checked again before sending. */
   checks: 'passed' | 'failed' | 'stale'
   failedChecks: string[]
+  /** While this is set the email can't be changed or sent. */
+  job: EmailJob | null
+  /** Why the last check or rewrite failed. */
+  problem: string | null
   sentAt: string | null
   sample: boolean
 }
 
+/** Lines that are left out are removed from the email. */
 export const emailEditSchema = z.object({
+  subject: z.string().trim().min(1, 'Add a subject.').max(200),
   lines: z.array(z.object({ id: z.string(), text: z.string().trim().min(1, 'A line can’t be empty.').max(1000) })).min(1),
 })
 export type EmailEdit = z.infer<typeof emailEditSchema>

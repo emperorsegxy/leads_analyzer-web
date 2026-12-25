@@ -1,4 +1,4 @@
-import type { EmailLine, Lead, Member, Review, Run, StepId, StepProgress, StepResults } from '#shared/contract'
+import type { AgentProgress, EmailJob, EmailLine, Lead, Member, Review, Run, StepId, StepProgress, StepResults } from '#shared/contract'
 import { STEPS } from '#shared/contract'
 import type { LeadRecord } from '../data/sample'
 import { AGENTS, storyFor } from '../data/stories'
@@ -39,6 +39,23 @@ const RESULT: { [K in StepId]: (r: StepResults[K]) => { result: string, finding:
   },
 }
 
+/** The agents of one step, `into` of the way through it. */
+function crewOf(step: StepId, into: number): AgentProgress[] {
+  const crew = AGENTS[step]
+  const at = Math.floor(into * crew.length)
+  return crew.map(([role, activity], n) => ({ role, activity, state: n < at ? 'done' : n === at ? 'working' : 'waiting' }))
+}
+
+/** Where a check or a rewrite has got to. Null once it's done. */
+export function jobOf(lead: LeadRecord, now: number): EmailJob | null {
+  if (!lead.job) return null
+  const { kind, startedAt } = lead.job
+  const steps = kind === 'check' ? ['check'] as const : ['write', 'check'] as const
+  const elapsed = Math.max(0, now - startedAt)
+  const step = steps[Math.floor(elapsed / STEP_MS)]
+  return step ? { kind, state: 'running', step, draft: 1, agents: crewOf(step, (elapsed % STEP_MS) / STEP_MS), seconds: Math.round(elapsed / 1000) } : null
+}
+
 /** The story for a lead, including any rewrites someone asked for. */
 export function storyOf(lead: LeadRecord) {
   const story = storyFor(lead.input, lead.score, lead.offer)
@@ -63,7 +80,7 @@ export function toLead(lead: LeadRecord, teamId: string | null, now: number): Le
   return {
     id: lead.id, company: lead.input.company, contact: lead.input.contactName,
     score: done >= 2 ? lead.score : null, offer: done >= 5 ? lead.offer : null, stepsDone: done, status,
-    note: { 'sent': 'Sent', 'running': `${LAST - done} steps to go`, 'not-a-fit': `Under your ${lead.input.passMark}`, 'needs-edits': lead.checks === 'stale' ? 'Edited, check again' : 'Didn’t pass', 'ready': confirms ? `${confirms} to confirm` : 'All clear' }[status],
+    note: jobOf(lead, now) ? { check: 'Being checked', rewrite: 'Being rewritten' }[lead.job!.kind] : { 'sent': 'Sent', 'running': `${LAST - done} steps to go`, 'not-a-fit': `Under your ${lead.input.passMark}`, 'needs-edits': lead.checks === 'stale' ? 'Edited, check again' : 'Didn’t pass', 'ready': confirms ? `${confirms} to confirm` : 'All clear' }[status],
     ownerId: lead.ownerId, teamId: done >= 5 ? teamId : null,
   }
 }
@@ -73,11 +90,9 @@ export function toRun(lead: LeadRecord, teamId: string | null, now: number): Run
   const all = storyOf(lead).results
   const steps = STEPS.map(({ id }, i): StepProgress => {
     const stepState = i < done ? 'done' : i === done && state === 'running' ? 'working' : 'waiting'
-    const crew = AGENTS[id]
-    const at = Math.floor(into * crew.length)
     return {
       id, state: stepState,
-      agents: crew.map(([role, activity], n) => ({ role, activity, state: stepState === 'done' || (stepState === 'working' && n < at) ? 'done' : stepState === 'working' && n === at ? 'working' : 'waiting' })),
+      agents: stepState === 'working' ? crewOf(id, into) : AGENTS[id].map(([role, activity]) => ({ role, activity, state: stepState })),
       ...(i < done ? RESULT[id](all[id] as never) : { result: null, finding: null }),
       seconds: i < done ? lead.seconds?.[i] ?? Math.round(STEP_MS / 1000) : null,
       reused: i < (lead.reused ?? 0),
@@ -93,11 +108,12 @@ export function toRun(lead: LeadRecord, teamId: string | null, now: number): Run
   }
 }
 
-export function toReview(lead: LeadRecord, sender: Member, workspaceName: string): Review {
+export function toReview(lead: LeadRecord, sender: Member, workspaceName: string, now: number): Review {
   const { results, email } = storyOf(lead)
-  const lines = email.lines.map((line, i): EmailLine => {
+  const lines = email.lines.flatMap((line, i): EmailLine | [] => {
     const id = `line-${i + 1}`
     const edited = lead.edits[id]
+    if (edited === null) return []
     return edited === undefined
       ? { ...line, id }
       : { id, paragraph: line.paragraph, text: edited, trail: [{ kind: 'yours', text: lead.checks === 'passed' ? 'You rewrote this line, and it passed its checks.' : 'You rewrote this line. Check it again before it goes.' }] }
@@ -105,10 +121,11 @@ export function toReview(lead: LeadRecord, sender: Member, workspaceName: string
   return {
     leadId: lead.id, company: lead.input.company,
     to: { name: lead.input.contactName, email: lead.input.contactEmail },
-    subject: email.subject, greeting: `Hi ${lead.input.contactName.replace(/^dr\s+/i, '').split(' ')[0]},`,
+    subject: lead.subject ?? email.subject, greeting: `Hi ${lead.input.contactName.replace(/^dr\s+/i, '').split(' ')[0]},`,
     lines, signOff: [sender.name, workspaceName],
     confirmations: results.research.conflicts.map((c, i) => ({ id: `conflict-${i + 1}`, title: `${lead.input.contactName} is the right person`, detail: c.title })),
-    checks: lead.checks, failedChecks: results.check.drafts.at(-1)!.checks.filter(c => !c.passed).map(c => c.name),
+    checks: lead.checks, failedChecks: lead.checks === 'stale' ? [] : results.check.drafts.at(-1)!.checks.filter(c => !c.passed).map(c => c.name),
+    job: jobOf(lead, now), problem: null,
     sentAt: lead.sentAt, sample: true,
   }
 }

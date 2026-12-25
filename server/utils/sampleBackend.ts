@@ -1,11 +1,11 @@
 import { setTimeout } from 'node:timers/promises'
-import type { Lead, Member, TeamInput, WaitingItem } from '#shared/contract'
+import type { Lead, Member, Review, TeamInput, WaitingItem } from '#shared/contract'
 import { COLORS, STEPS } from '#shared/contract'
 import type { LeadRecord } from '../data/sample'
 import { createSampleData } from '../data/sample'
 import type { Backend } from './backend'
 import { RuleError } from './backend'
-import { progressOf, toLead, toReview, toRun } from './sampleRuns'
+import { jobOf, progressOf, toLead, toReview, toRun } from './sampleRuns'
 
 const LOOK_MS = 200
 
@@ -30,14 +30,21 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
   const findLead = (id: string) => {
     const lead = data.leads.find(l => l.id === id)
     if (!lead) throw new RuleError('That lead no longer exists.', 404)
-    return lead
+    return settle(lead)
+  }
+  /** A check or a rewrite whose time is up takes effect the next time anyone looks. */
+  const settle = (lead: LeadRecord) => {
+    if (!lead.job || jobOf(lead, clock())) return lead
+    const { kind, note } = lead.job
+    return Object.assign(lead, { job: null, checks: 'passed' }, kind === 'rewrite' && { rewrites: [...lead.rewrites, note], edits: {}, subject: undefined })
   }
   /** A lead goes to the first team that sells the service it was matched with. */
   const teamFor = (lead: LeadRecord) => {
     const service = data.services.find(s => s.name === lead.offer)?.id
     return data.teams.find(t => service && t.serviceIds.includes(service))?.id ?? null
   }
-  const view = (lead: LeadRecord) => toLead(lead, teamFor(lead), clock())
+  const view = (lead: LeadRecord) => toLead(settle(lead), teamFor(lead), clock())
+  const reviewOf = (lead: LeadRecord, reader: Member) => toReview(lead, reader, data.workspace.name, clock())
   const finishedLead = (id: string) => {
     const lead = findLead(id)
     if (progressOf(lead, clock()).state !== 'finished') throw new RuleError('The run hasn’t finished yet.')
@@ -46,7 +53,20 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
   const unsentLead = (id: string) => {
     const lead = finishedLead(id)
     if (lead.sentAt) throw new RuleError('This email has already been sent.')
+    if (lead.job) throw new RuleError('The agents are still working on this lead. Wait for them to finish.')
     return lead
+  }
+  /** The sample works itself out from the clock, so it has to be looked at to change. */
+  async function* follow<T extends { seconds: number } | { job: object | null }>(look: () => Promise<T>, going: (now: T) => boolean, signal: AbortSignal): AsyncGenerator<T> {
+    let sent = ''
+    while (!signal.aborted) {
+      const item = await look()
+      const now = JSON.stringify(item, (key, value) => key === 'seconds' ? 0 : value)
+      if (now !== sent) yield item
+      if (!going(item)) return
+      sent = now
+      await setTimeout(LOOK_MS, undefined, { signal }).catch(() => {})
+    }
   }
   const waitingFor = (lead: Lead): WaitingItem => ({
     leadId: lead.id,
@@ -113,64 +133,61 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
     async run(id) {
       const lead = data.leads.find(l => l.id === id)
       if (!lead) return null
-      lead.startedAt ??= clock()
+      settle(lead).startedAt ??= clock()
       return toRun(lead, teamFor(lead), clock())
     },
     async* watchRun(id, signal) {
       findLead(id)
-      let sent = ''
-      // The sample works itself out from the clock, so it has to be looked at to change.
-      while (!signal.aborted) {
-        const run = (await this.run(id))!
-        const now = JSON.stringify({ ...run, seconds: 0 })
-        if (now !== sent) yield run
-        if (run.state !== 'running') return
-        sent = now
-        await setTimeout(LOOK_MS, undefined, { signal }).catch(() => {})
-      }
+      yield* follow(async () => (await this.run(id))!, run => run.state === 'running', signal)
     },
     async rerun(id, { passMark, start }) {
       const lead = findLead(id)
       const head = STEPS.findIndex(s => s.id === start)
       if (progressOf(lead, clock()).state === 'running') throw new RuleError('This run is still going.')
       if (lead.sentAt) throw new RuleError('This email has already been sent.')
+      if (lead.job) throw new RuleError('The agents are still working on this lead. Wait for them to finish.')
       if (head > progressOf(lead, clock()).done) throw new RuleError('The steps before that one haven’t finished yet. Start from an earlier step.')
       if (head >= 2 && lead.score < passMark) throw new RuleError(`This lead scored ${lead.score}, under ${passMark}. Lower the pass mark, or score it again.`)
-      const draft = start === 'check' ? {} : { rewrites: [], edits: {} }
+      const draft = start === 'check' ? {} : { rewrites: [], edits: {}, subject: undefined }
       Object.assign(lead, { ...draft, input: { ...lead.input, passMark }, startedAt: clock(), head, reused: head, seconds: null, checks: 'passed', offer: lead.offer ?? 'Partnership Accelerator™' })
       return toRun(lead, teamFor(lead), clock())
     },
 
     async review(id, reader) {
       const lead = data.leads.find(l => l.id === id)
-      return lead && progressOf(lead, clock()).state === 'finished' ? toReview(lead, reader, data.workspace.name) : null
+      return lead && progressOf(settle(lead), clock()).state === 'finished' ? reviewOf(lead, reader) : null
     },
-    async saveEmail(id, { lines }, editor) {
+    async* watchReview(id, reader, signal) {
+      finishedLead(id)
+      yield* follow(async () => (await this.review(id, reader)) as Review, review => !!review.job, signal)
+    },
+    async saveEmail(id, { subject, lines }, editor) {
       const lead = unsentLead(id)
-      const current = toReview(lead, editor, data.workspace.name)
-      for (const { id: lineId, text } of lines) {
-        const line = current.lines.find(l => l.id === lineId)
-        if (!line) throw new RuleError('The email has changed. Reload and try again.')
-        if (line.text === text) continue
-        lead.edits[lineId] = text
-        lead.checks = 'stale'
-      }
-      return toReview(lead, editor, data.workspace.name)
+      const current = reviewOf(lead, editor)
+      if (lines.some(l => !current.lines.some(c => c.id === l.id))) throw new RuleError('This email has changed since you opened it. Reload the page to see the latest.')
+      const edits = Object.fromEntries(current.lines.flatMap(({ id, text }) => {
+        const wanted = lines.find(l => l.id === id)?.text ?? null
+        return wanted === text ? [] : [[id, wanted]]
+      }))
+      if (subject === current.subject && !Object.keys(edits).length) return current
+      Object.assign(lead, { subject, edits: { ...lead.edits, ...edits }, checks: 'stale' })
+      return reviewOf(lead, editor)
     },
     async checkEmail(id, editor) {
       const lead = unsentLead(id)
-      lead.checks = 'passed'
-      return toReview(lead, editor, data.workspace.name)
+      if (lead.checks !== 'stale') throw new RuleError('Nothing has changed since the last check.')
+      lead.job = { kind: 'check', startedAt: clock(), note: '' }
+      return reviewOf(lead, editor)
     },
-    async rewriteEmail(id, note) {
+    async rewriteEmail(id, note, editor) {
       const lead = unsentLead(id)
-      Object.assign(lead, { rewrites: [...lead.rewrites, note], edits: {}, checks: 'passed', head: 5, startedAt: clock(), seconds: null })
-      return toRun(lead, teamFor(lead), clock())
+      lead.job = { kind: 'rewrite', startedAt: clock(), note }
+      return reviewOf(lead, editor)
     },
     async sendEmail(id, confirmed, sender) {
       const lead = unsentLead(id)
       if (!data.mailboxes[sender.id]) throw new RuleError('Connect your mailbox first.')
-      const review = toReview(lead, sender, data.workspace.name)
+      const review = reviewOf(lead, sender)
       if (review.checks !== 'passed') throw new RuleError('The email needs to pass its checks first.')
       if (review.confirmations.some(c => !confirmed.includes(c.id))) throw new RuleError('Confirm everything on the list first.')
       lead.sentAt = new Date(clock()).toISOString()

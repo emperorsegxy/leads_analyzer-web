@@ -16,10 +16,11 @@ const score = computed(() => point.value?.score ?? null)
 const mark = ref(score.value === null ? props.run.passMark : Math.max(30, Math.min(props.run.passMark, Math.floor(score.value / 5) * 5)))
 
 const kept = computed(() => {
-  if (!at.value) return 'Everything runs again, with fresh research.'
+  const replaces = props.run.state === 'finished' ? ' The email you have now is replaced.' : ''
+  if (!at.value) return `Everything runs again, with fresh research.${replaces}`
   const names = STEPS.slice(0, at.value).map(s => s.name)
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
-  return `Keeps ${list}${point.value?.foundAt ? ` from ${shortTime(point.value.foundAt)}` : ''}. You don’t pay for ${names.length > 1 ? 'those' : 'that'} again.`
+  return `Keeps ${list}${point.value?.foundAt ? ` from ${shortTime(point.value.foundAt)}` : ''}. You don’t pay for ${names.length > 1 ? 'those' : 'that'} again.${replaces}`
 })
 const note = (i: number) => !points.value.has(STEPS[i]!.id) ? `Needs ${STEPS[i - 1]!.name} first` : i < at.value ? 'Kept' : i === at.value ? 'Starts here' : 'Runs again'
 </script>
