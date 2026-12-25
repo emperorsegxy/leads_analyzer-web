@@ -1,0 +1,39 @@
+import type { Color, LeadStatus, Permission, Provider, Role } from '#shared/contract'
+import type { IconName } from './icons'
+
+export const roleLabels: Record<Role, { name: string, color: Color | 'grey', can: string }> = {
+  owner: { name: 'Owner', color: 'coral', can: 'Can do everything.' },
+  admin: { name: 'Admin', color: 'blue', can: 'Runs teams and people. Can’t change how people sign in.' },
+  reviewer: { name: 'Reviewer', color: 'green', can: 'Checks emails and sends them.' },
+  researcher: { name: 'Researcher', color: 'amber', can: 'Finds leads and starts runs. Can’t send.' },
+  viewer: { name: 'Viewer', color: 'grey', can: 'Can look, but not change anything.' },
+}
+
+export const permissionLabels: Record<Permission, { name: string, icon: IconName, color: Color }> = {
+  see: { name: 'See leads and results', icon: 'eye', color: 'blue' },
+  research: { name: 'Start new research', icon: 'play', color: 'violet' },
+  edit: { name: 'Edit emails', icon: 'write', color: 'pink' },
+  send: { name: 'Send emails', icon: 'plane', color: 'green' },
+  manage: { name: 'Set up teams, people and roles', icon: 'people', color: 'amber' },
+  signIn: { name: 'Change how people sign in', icon: 'key', color: 'coral' },
+}
+
+// Swap these stand-in icons for each company's official button artwork before launch.
+export const providerLabels: Record<Provider, { name: string, note: string, icon: IconName, color: Color }> = {
+  google: { name: 'Google Workspace', note: 'Gmail and Calendar accounts', icon: 'mail', color: 'coral' },
+  microsoft: { name: 'Microsoft 365', note: 'Outlook and Teams accounts', icon: 'calendar', color: 'blue' },
+  okta: { name: 'Okta', note: 'Company single sign-on', icon: 'key', color: 'violet' },
+}
+
+export const statusLabels: Record<LeadStatus, { name: string, color: Color | 'grey' }> = {
+  'ready': { name: 'Email ready', color: 'green' },
+  'needs-edits': { name: 'Needs edits', color: 'coral' },
+  'running': { name: 'Running', color: 'blue' },
+  'sent': { name: 'Sent', color: 'grey' },
+  'not-a-fit': { name: 'Not a fit', color: 'amber' },
+}
+
+export const initials = (name: string) => name.split(/\s+/).filter(w => /^\p{L}/u.test(w)).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** The message our own API wrote for people, or a plain fallback. */
+export const errorText = (error: unknown) => (error as { data?: { message?: string } })?.data?.message || 'That didn’t work. Check your connection and try again.'

@@ -1,0 +1,56 @@
+import { FetchError } from 'ofetch'
+import type { Backend } from './backend'
+import { RuleError } from './backend'
+
+/**
+ * Talks to your layer in front of the engine. These paths are a proposal:
+ * change them here and nothing else in the app needs to move.
+ */
+export function createHttpBackend(baseURL: string, token: string): Backend {
+  const api = $fetch.create({ baseURL, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  const at = encodeURIComponent
+
+  async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', body?: object): Promise<T> {
+    try {
+      return await api(path, { method, body }) as T
+    }
+    catch (error) {
+      if (error instanceof FetchError && [409, 422].includes(error.status ?? 0)) {
+        throw new RuleError(error.data?.message ?? 'That change was refused.', error.status)
+      }
+      throw error
+    }
+  }
+  async function orNull<T>(request: Promise<T>): Promise<T | null> {
+    try {
+      return await request
+    }
+    catch (error) {
+      if (error instanceof FetchError && error.status === 404) return null
+      throw error
+    }
+  }
+
+  return {
+    me: id => orNull(call(`/members/${at(id)}/me`)),
+    memberByEmail: email => orNull(call(`/members/by-email/${at(email)}`)),
+    acceptInvite: (email, name) => orNull(call('/invites/accept', 'POST', { email, name })),
+    addMember: (email, name) => call('/members', 'POST', { email, name }),
+    dashboard: teamId => call(`/dashboard?team=${at(teamId)}`),
+    leads: () => call('/leads'),
+    services: () => call('/services'),
+    members: () => call('/members'),
+    setRole: (id, role) => call(`/members/${at(id)}`, 'PATCH', { role }),
+    invites: () => call('/invites'),
+    invite: input => call('/invites', 'POST', input),
+    teams: () => call('/teams'),
+    createTeam: input => call('/teams', 'POST', input),
+    updateTeam: (id, input) => call(`/teams/${at(id)}`, 'PUT', input),
+    deleteTeam: id => call(`/teams/${at(id)}`, 'DELETE'),
+    signInSettings: () => call('/settings/sign-in'),
+    saveSignInSettings: settings => call('/settings/sign-in', 'PUT', settings),
+    workspace: () => call('/workspace'),
+    connectMailbox: (id, input) => call(`/members/${at(id)}/mailbox`, 'PUT', input),
+    disconnectMailbox: id => call(`/members/${at(id)}/mailbox`, 'DELETE'),
+  }
+}
