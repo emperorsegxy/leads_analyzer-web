@@ -192,8 +192,9 @@ export interface StartingPoint {
 export interface Signal { date: string, text: string, source: string, url: string | null, kind: 'news' | 'launch' | 'hire' | 'post' }
 export interface Fact { label: string, value: string, state: 'sourced' | 'unverified' | 'disputed' | 'missing', source: string | null, kind: 'place' | 'age' | 'people' | 'money' }
 export interface Pain { id: string, name: string, cost: string, evidence: 'observed' | 'inferred' }
-export interface RankedPain { painId: string, impact: number, fit: number, priority: number, services: string[] }
-export interface ServiceMatch { name: string, fit: number, impact: number, why: string }
+export interface RankedPain { painId: string, impact: number, fit: number, priority: number, services: string[], urgency?: number | null }
+/** `painId` is the pain it treats, when that's known. */
+export interface ServiceMatch { name: string, fit: number, impact: number, why: string, painId?: string | null }
 export interface Draft { number: number, subject: string, opening: string, kept: boolean, note: string }
 export interface Check { id: string, name: string, question: string, score: number, passed: boolean }
 
@@ -201,8 +202,10 @@ export interface StepResults {
   research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[] }
   qualify: { total: number, summary: string, criteria: { id: string, name: string, score: number, why: string }[] }
   pains: { items: Pain[] }
-  rank: { leadPainId: string, items: RankedPain[] }
-  match: { painId: string, best: ServiceMatch, others: ServiceMatch[], avoided: string[], avoidedWhy: string }
+  /** `note` says why this pain leads, when the priorities alone don't. */
+  rank: { leadPainId: string, items: RankedPain[], note?: string | null }
+  /** `note` says why this service was picked, when another scored higher or a person chose it. */
+  match: { painId: string, best: ServiceMatch, others: ServiceMatch[], avoided: string[], avoidedWhy: string, note?: string | null }
   write: { drafts: Draft[] }
   check: { drafts: { number: number, checks: Check[] }[] }
 }
@@ -237,7 +240,8 @@ export interface EmailLine {
 }
 /** A check or a rewrite that's under way. */
 export interface EmailJob {
-  kind: 'check' | 'rewrite'
+  /** `service` is a new email around another service from the shortlist. */
+  kind: 'check' | 'rewrite' | 'service'
   /** `queued` means other work is using every worker. */
   state: 'queued' | 'running'
   step: 'write' | 'check'
@@ -274,4 +278,5 @@ export const emailEditSchema = z.object({
 })
 export type EmailEdit = z.infer<typeof emailEditSchema>
 export const rewriteSchema = z.object({ note: z.string().trim().min(1, 'Say what to change.').max(500) })
+export const serviceSchema = z.object({ name: z.string().trim().min(1).max(200) })
 export const sendSchema = z.object({ confirmed: z.array(z.string()) })

@@ -59,7 +59,15 @@ export function jobOf(lead: LeadRecord, now: number): EmailJob | null {
 /** The story for a lead, including any rewrites someone asked for. */
 export function storyOf(lead: LeadRecord) {
   const story = storyFor(lead.input, lead.score, lead.offer)
-  const { write, check } = story.results
+  const { rank, match, write, check } = story.results
+  const chosen = match.others.find(s => s.name === lead.choice)
+  if (chosen) {
+    const before = match.best
+    const pain = rank.items.find(i => i.services.includes(chosen.name))?.painId ?? match.painId
+    Object.assign(match, { best: chosen, others: [before, ...match.others.filter(s => s !== chosen)], painId: pain, note: `Someone here chose this service in place of ${before.name}.` })
+    rank.leadPainId = pain
+    for (const line of story.email.lines) line.text = line.text.replaceAll(before.name, chosen.name)
+  }
   for (const note of lead.rewrites) {
     for (const draft of write.drafts) draft.kept = false
     const number = write.drafts.length + 1
@@ -79,8 +87,8 @@ export function toLead(lead: LeadRecord, teamId: string | null, now: number): Le
   const confirms = status === 'ready' ? storyOf(lead).results.research.conflicts.length : 0
   return {
     id: lead.id, company: lead.input.company, contact: lead.input.contactName,
-    score: done >= 2 ? lead.score : null, offer: done >= 5 ? lead.offer : null, stepsDone: done, status,
-    note: jobOf(lead, now) ? { check: 'Being checked', rewrite: 'Being rewritten' }[lead.job!.kind] : { 'sent': 'Sent', 'running': `${LAST - done} steps to go`, 'not-a-fit': `Under your ${lead.input.passMark}`, 'needs-edits': lead.checks === 'stale' ? 'Edited, check again' : 'Didn’t pass', 'ready': confirms ? `${confirms} to confirm` : 'All clear' }[status],
+    score: done >= 2 ? lead.score : null, offer: done >= 5 ? lead.choice ?? lead.offer : null, stepsDone: done, status,
+    note: jobOf(lead, now) ? { check: 'Being checked', rewrite: 'Being rewritten', service: 'Being rewritten' }[lead.job!.kind] : { 'sent': 'Sent', 'running': `${LAST - done} steps to go`, 'not-a-fit': `Under your ${lead.input.passMark}`, 'needs-edits': lead.checks === 'stale' ? 'Edited, check again' : 'Didn’t pass', 'ready': confirms ? `${confirms} to confirm` : 'All clear' }[status],
     ownerId: lead.ownerId, teamId: done >= 5 ? teamId : null,
   }
 }

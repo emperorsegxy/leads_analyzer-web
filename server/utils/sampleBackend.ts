@@ -5,7 +5,7 @@ import type { LeadRecord } from '../data/sample'
 import { createSampleData } from '../data/sample'
 import type { Backend } from './backend'
 import { RuleError } from './backend'
-import { jobOf, progressOf, toLead, toReview, toRun } from './sampleRuns'
+import { jobOf, progressOf, storyOf, toLead, toReview, toRun } from './sampleRuns'
 
 const LOOK_MS = 200
 
@@ -36,11 +36,11 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
   const settle = (lead: LeadRecord) => {
     if (!lead.job || jobOf(lead, clock())) return lead
     const { kind, note } = lead.job
-    return Object.assign(lead, { job: null, checks: 'passed' }, kind === 'rewrite' && { rewrites: [...lead.rewrites, note], edits: {}, subject: undefined })
+    return Object.assign(lead, { job: null, checks: 'passed' }, kind !== 'check' && { rewrites: [...lead.rewrites, kind === 'service' ? `Lead with ${note}` : note], edits: {}, subject: undefined }, kind === 'service' && { choice: note })
   }
   /** A lead goes to the first team that sells the service it was matched with. */
   const teamFor = (lead: LeadRecord) => {
-    const service = data.services.find(s => s.name === lead.offer)?.id
+    const service = data.services.find(s => s.name === (lead.choice ?? lead.offer))?.id
     return data.teams.find(t => service && t.serviceIds.includes(service))?.id ?? null
   }
   const view = (lead: LeadRecord) => toLead(settle(lead), teamFor(lead), clock())
@@ -148,7 +148,7 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
       if (lead.job) throw new RuleError('The agents are still working on this lead. Wait for them to finish.')
       if (head > progressOf(lead, clock()).done) throw new RuleError('The steps before that one haven’t finished yet. Start from an earlier step.')
       if (head >= 2 && lead.score < passMark) throw new RuleError(`This lead scored ${lead.score}, under ${passMark}. Lower the pass mark, or score it again.`)
-      const draft = start === 'check' ? {} : { rewrites: [], edits: {}, subject: undefined }
+      const draft = start === 'check' ? {} : { rewrites: [], edits: {}, subject: undefined, ...(head < 5 && { choice: undefined }) }
       Object.assign(lead, { ...draft, input: { ...lead.input, passMark }, startedAt: clock(), head, reused: head, seconds: null, checks: 'passed', offer: lead.offer ?? 'Partnership Accelerator™' })
       return toRun(lead, teamFor(lead), clock())
     },
@@ -182,6 +182,12 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
     async rewriteEmail(id, note, editor) {
       const lead = unsentLead(id)
       lead.job = { kind: 'rewrite', startedAt: clock(), note }
+      return reviewOf(lead, editor)
+    },
+    async leadWithService(id, name, editor) {
+      const lead = unsentLead(id)
+      if (!storyOf(lead).results.match.others.some(s => s.name === name)) throw new RuleError('That service isn’t one of the other matches for this lead.')
+      lead.job = { kind: 'service', startedAt: clock(), note: name }
       return reviewOf(lead, editor)
     },
     async sendEmail(id, confirmed, sender) {

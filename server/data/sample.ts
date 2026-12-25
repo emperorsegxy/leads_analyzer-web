@@ -29,7 +29,9 @@ export interface LeadRecord {
   /** New wording by line id. Null means the line was removed. */
   edits: Record<string, string | null>
   subject?: string
-  job?: { kind: 'check' | 'rewrite', startedAt: number, note: string } | null
+  /** The service someone chose in place of the one it was matched with. */
+  choice?: string
+  job?: { kind: 'check' | 'rewrite' | 'service', startedAt: number, note: string } | null
   checks: 'passed' | 'failed' | 'stale'
   sentAt: string | null
   isNew: boolean

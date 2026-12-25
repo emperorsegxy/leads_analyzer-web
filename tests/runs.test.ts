@@ -122,6 +122,25 @@ describe('the email', () => {
     expect(edited.lines).toEqual(rest)
     await expect(backend.saveEmail('lumeva', { subject: 'x', lines: [{ id: gone!.id, text: 'x' }] }, member())).rejects.toThrow('has changed')
   })
+  it('writes the email again around another service, and only one from the shortlist', async () => {
+    const before = (await backend.run('lumeva'))!.results.match!
+    const other = before.others.find(s => s.name === 'Revenue Engine™')!
+    await expect(backend.leadWithService('lumeva', before.best.name, member())).rejects.toThrow('other matches')
+    expect((await backend.leadWithService('lumeva', other.name, member())).job).toMatchObject({ kind: 'service', step: 'write' })
+    now += STEP_MS * 2
+    const review = (await backend.review('lumeva', member()))!
+    expect(review.job).toBeNull()
+    expect(review.lines.map(l => l.text).join(' ')).toContain(other.name)
+    const { lead, results } = (await backend.run('lumeva'))!
+    expect(lead.offer).toBe(other.name)
+    expect(results.match!.best.name).toBe(other.name)
+    expect(results.match!.others[0]!.name).toBe(before.best.name)
+    expect(results.match!.note).toContain(before.best.name)
+    // Matching again lets the engine choose for itself.
+    await backend.rerun('lumeva', { passMark: 60, start: 'match' })
+    now += STEP_MS * 3
+    expect((await backend.run('lumeva'))!.results.match!.best.name).toBe(before.best.name)
+  })
   it('writes and checks a new draft for a rewrite, and drops earlier edits', async () => {
     await save({ 'line-1': 'Mine.' })
     expect((await backend.rewriteEmail('lumeva', 'Warmer', member())).job).toMatchObject({ kind: 'rewrite', step: 'write' })

@@ -43,9 +43,10 @@ A `Run` can be `queued` while every worker is busy. Its lead still has the statu
 | `PUT /leads/:id/email` | Saves edits and sets `checks` to `stale`. Lines that are left out are removed. Body: `{ subject, lines, memberId }` | `Review` |
 | `POST /leads/:id/email/check` | Starts checking the edited email, without rewording it. Body: `{ memberId }` | `Review` |
 | `POST /leads/:id/email/rewrite` | Starts a new draft from the saved research, then checks it. Body: `{ note, memberId }` | `Review` |
+| `POST /leads/:id/email/service` | Starts a new email that leads with another service from the shortlist. Body: `{ name, memberId }` | `Review` |
 | `POST /leads/:id/email/send` | Sends from the person's mailbox. Body: `{ confirmed, memberId }` | `Review` |
 
-A check or a rewrite answers straight away with `job` set, and carries on by itself. While it runs, refuse every other change with `409`. When it ends, `job` is `null` and the new drafts and checks are part of the run. If it fails, leave the email as it was and say why in `problem`.
+A check, a rewrite or a new service answers straight away with `job` set, and carries on by itself. While it runs, refuse every other change with `409`. When it ends, `job` is `null` and the new drafts and checks are part of the run. After a new service, so are its ranking and match. If it fails, leave the email as it was and say why in `problem`.
 
 Line ids must change when the wording does, so an edit made on old wording can be refused with `409`.
 

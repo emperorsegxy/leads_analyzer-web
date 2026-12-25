@@ -9,6 +9,7 @@ const copy = computed(() => {
   const { kind, state, step, draft } = props.job
   if (state === 'queued') return { title: 'Waiting for its turn', note: 'It starts by itself when another run finishes.' }
   if (kind === 'check') return { title: 'Checking your wording', note: 'Nine checks on exactly what you wrote. Nothing gets reworded.' }
+  if (step === 'write' && kind === 'service') return { title: draft > 1 ? `Trying again, draft ${draft}` : 'Writing a new email', note: 'It leads with the service you picked and uses the research you already have.' }
   if (step === 'write') return { title: draft > 1 ? `Trying again, draft ${draft}` : 'Writing a new draft', note: 'It follows your note and uses the research you already have.' }
   return { title: 'Checking the new draft', note: 'If it misses a check it goes back to the writer, up to three times.' }
 })
