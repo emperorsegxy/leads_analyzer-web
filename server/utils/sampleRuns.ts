@@ -81,6 +81,9 @@ export function storyOf(lead: LeadRecord) {
   return story
 }
 
+/** The company a website belongs to. The API works this out in Postgres, with a few more rules. */
+export const companyOf = (website: string) => new URL(website).hostname.replace(/^www\./, '')
+
 export function toLead(lead: LeadRecord, teamId: string | null, now: number): Lead {
   const { done, state } = progressOf(lead, now)
   const status = lead.sentAt ? 'sent' : state === 'running' ? 'running' : state === 'stopped' ? 'not-a-fit' : lead.checks === 'passed' ? 'ready' : 'needs-edits'
@@ -90,6 +93,7 @@ export function toLead(lead: LeadRecord, teamId: string | null, now: number): Le
     score: done >= 2 ? lead.score : null, offer: done >= 5 ? lead.choice ?? lead.offer : null, stepsDone: done, status,
     note: jobOf(lead, now) ? { check: 'Being checked', rewrite: 'Being rewritten', service: 'Being rewritten' }[lead.job!.kind] : { 'sent': 'Sent', 'running': `${LAST - done} steps to go`, 'not-a-fit': `Under your ${lead.input.passMark}`, 'needs-edits': lead.checks === 'stale' ? 'Edited, check again' : 'Didn’t pass', 'ready': confirms ? `${confirms} to confirm` : 'All clear' }[status],
     ownerId: lead.ownerId, teamId: done >= 5 ? teamId : null,
+    companyKey: companyOf(lead.input.website), runs: (lead.past?.length ?? 0) + 1,
   }
 }
 
@@ -106,10 +110,12 @@ export function toRun(lead: LeadRecord, teamId: string | null, now: number): Run
       reused: i < (lead.reused ?? 0),
     }
   })
+  const { passMark, ...details } = lead.input
   return {
-    lead: toLead(lead, teamId, now),
+    id: `${lead.id}-${lead.past?.length ?? 0}`,
+    lead: toLead(lead, teamId, now), details,
     contact: { name: lead.input.contactName, title: lead.input.contactTitle, email: lead.input.contactEmail },
-    state, problem: null, passMark: lead.input.passMark, seconds, steps, sample: true,
+    state, problem: null, passMark, seconds, steps, sample: true,
     startingPoints: state === 'running' ? [] : STEPS.slice(0, done + 1).map(({ id }, i) => ({ step: id, foundAt: null, score: i >= 2 ? lead.score : null })),
     // Only what the finished steps have produced.
     results: Object.fromEntries(STEPS.slice(0, done).map(({ id }) => [id, all[id]])),

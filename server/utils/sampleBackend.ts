@@ -1,11 +1,11 @@
 import { setTimeout } from 'node:timers/promises'
-import type { Lead, Member, Review, TeamInput, WaitingItem } from '#shared/contract'
-import { COLORS, STEPS } from '#shared/contract'
+import type { Lead, LeadDetails, Member, Review, Run, RunSummary, TeamInput, WaitingItem } from '#shared/contract'
+import { COLORS, samePerson, STEPS } from '#shared/contract'
 import type { LeadRecord } from '../data/sample'
 import { createSampleData } from '../data/sample'
 import type { Backend } from './backend'
 import { RuleError } from './backend'
-import { jobOf, progressOf, storyOf, toLead, toReview, toRun } from './sampleRuns'
+import { companyOf, jobOf, progressOf, storyOf, toLead, toReview, toRun } from './sampleRuns'
 
 const LOOK_MS = 200
 
@@ -44,6 +44,11 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
     return data.teams.find(t => service && t.serviceIds.includes(service))?.id ?? null
   }
   const view = (lead: LeadRecord) => toLead(settle(lead), teamFor(lead), clock())
+  const atCompany = (website: string) => data.leads.filter(l => companyOf(l.input.website) === companyOf(website))
+  const checkRepeat = (who: LeadDetails, own?: LeadRecord) => {
+    if (atCompany(who.website).some(l => l !== own && samePerson(l.input.contactName, who.contactName))) throw new RuleError(`You already have ${who.contactName} at ${who.company}. Open that lead to change it or run it again.`)
+  }
+  const summaryOf = (run: Run, startedAt: string): RunSummary => ({ id: run.id, state: run.state, startedAt, seconds: run.seconds, contact: run.contact.name, email: run.contact.email, passMark: run.passMark, start: STEPS[run.steps.filter(s => s.reused).length]?.id ?? 'research', score: run.lead.score, offer: run.lead.offer })
   const reviewOf = (lead: LeadRecord, reader: Member) => toReview(lead, reader, data.workspace.name, clock())
   const finishedLead = (id: string) => {
     const lead = findLead(id)
@@ -125,7 +130,10 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
     },
     async leads() { return data.leads.map(view) },
 
+    async sameCompany(website) { return atCompany(website).map(view) },
+
     async startLead(input, owner) {
+      checkRepeat(input)
       const lead: LeadRecord = { id: crypto.randomUUID(), input, ownerId: owner.id, score: 72, offer: 'Partnership Accelerator™', startedAt: clock(), head: 0, seconds: null, rewrites: [], edits: {}, checks: 'passed', sentAt: null, isNew: true }
       data.leads.unshift(lead)
       return view(lead)
@@ -140,7 +148,21 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
       findLead(id)
       yield* follow(async () => (await this.run(id))!, run => run.state === 'running', signal)
     },
-    async rerun(id, { passMark, start }) {
+    async history(id) {
+      const lead = findLead(id)
+      const now = summaryOf(toRun(lead, teamFor(lead), clock()), new Date(lead.startedAt || clock()).toISOString())
+      return [now, ...(lead.past ?? []).map(p => summaryOf(p.run, p.startedAt)).reverse()]
+    },
+    async earlierRun(id, runId) {
+      const lead = findLead(id)
+      return [toRun(lead, teamFor(lead), clock()), ...(lead.past ?? []).map(p => p.run)].find(r => r.id === runId) ?? null
+    },
+    async correctAddress(id, email) {
+      const lead = findLead(id)
+      lead.input = { ...lead.input, contactEmail: email }
+      return view(lead)
+    },
+    async rerun(id, { passMark, start, details }) {
       const lead = findLead(id)
       const head = STEPS.findIndex(s => s.id === start)
       if (progressOf(lead, clock()).state === 'running') throw new RuleError('This run is still going.')
@@ -148,8 +170,13 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
       if (lead.job) throw new RuleError('The agents are still working on this lead. Wait for them to finish.')
       if (head > progressOf(lead, clock()).done) throw new RuleError('The steps before that one haven’t finished yet. Start from an earlier step.')
       if (head >= 2 && lead.score < passMark) throw new RuleError(`This lead scored ${lead.score}, under ${passMark}. Lower the pass mark, or score it again.`)
+      const { passMark: _, ...now } = lead.input
+      const changed = details && Object.entries(details).some(([key, value]) => key !== 'contactEmail' && now[key as keyof LeadDetails] !== value)
+      if (changed && head) throw new RuleError('New details need new research. Start from Research.')
+      if (details) checkRepeat(details, lead)
+      const past = [...(lead.past ?? []), { run: { ...toRun(lead, teamFor(lead), clock()), startingPoints: [] }, startedAt: new Date(lead.startedAt || clock()).toISOString() }]
       const draft = start === 'check' ? {} : { rewrites: [], edits: {}, subject: undefined, ...(head < 5 && { choice: undefined }) }
-      Object.assign(lead, { ...draft, input: { ...lead.input, passMark }, startedAt: clock(), head, reused: head, seconds: null, checks: 'passed', offer: lead.offer ?? 'Partnership Accelerator™' })
+      Object.assign(lead, { ...draft, past, input: { ...lead.input, ...details, passMark }, startedAt: clock(), head, reused: head, seconds: null, checks: 'passed', offer: lead.offer ?? 'Partnership Accelerator™' })
       return toRun(lead, teamFor(lead), clock())
     },
 

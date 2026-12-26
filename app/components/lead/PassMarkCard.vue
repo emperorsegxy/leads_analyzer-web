@@ -4,6 +4,8 @@ import type { Color, StepId } from '#shared/contract'
 withDefaults(defineProps<{
   action: string
   busy?: boolean
+  /** Starting isn't possible yet, whatever the mark. */
+  blocked?: boolean
   /** The step the run starts from. */
   start?: StepId
   /** What the lead scored, when the run starts after scoring. */
@@ -21,7 +23,7 @@ const mood = computed<{ name: string, color: Color }>(() => mark.value < 55 ? { 
     <p v-if="score === null" class="muted">Leads under {{ mark }} stop after scoring, so you don’t pay for the other five steps.</p>
     <p v-else-if="mark > score" class="over" role="alert">They scored {{ score }}. Set {{ score }} or lower, or start from Qualify to score them again.</p>
     <p v-else class="muted">They scored {{ score }}, so the run carries on.</p>
-    <button class="btn primary" :disabled="busy || (score !== null && mark > score)"><AppIcon name="play" :size="19" />{{ busy ? 'Starting' : action }}</button>
+    <button class="btn primary" :disabled="busy || blocked || (score !== null && mark > score)"><AppIcon name="play" :size="19" />{{ busy ? 'Starting' : action }}</button>
     <p class="muted small">Usually about {{ minutesFrom(start) }} minutes. You can close this page.</p>
   </div>
 </template>

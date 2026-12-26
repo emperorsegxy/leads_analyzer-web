@@ -1,4 +1,4 @@
-import type { Invite, LeadInput, Mailbox, Member, Service, SignInSettings, Team } from '#shared/contract'
+import type { Invite, LeadInput, Mailbox, Member, Run, Service, SignInSettings, Team } from '#shared/contract'
 
 // Invented companies and people. Service names come from the 3GS catalogue.
 
@@ -35,6 +35,8 @@ export interface LeadRecord {
   checks: 'passed' | 'failed' | 'stale'
   sentAt: string | null
   isNew: boolean
+  /** Earlier runs, oldest first, as they looked when the next one began. */
+  past?: { run: Run, startedAt: string }[]
 }
 
 export interface SampleData {
