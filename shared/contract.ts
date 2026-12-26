@@ -206,7 +206,10 @@ export interface StartingPoint {
 }
 
 /** `date` is a day, or just a month when that is all that is known. */
-export interface Signal { date: string, text: string, source: string, url: string | null, kind: 'news' | 'launch' | 'hire' | 'post' }
+/** `written` means the date is when an article came out, not when the thing in it happened. */
+export interface Signal { date: string, text: string, source: string, url: string | null, kind: 'news' | 'launch' | 'hire' | 'post', written?: boolean }
+/** News that may be about another company with the same name. No later step used it. */
+export interface SetAside { text: string, source: string, url: string | null }
 export interface Fact { label: string, value: string, state: 'sourced' | 'unverified' | 'disputed' | 'missing', source: string | null, kind: 'place' | 'age' | 'people' | 'money' }
 export interface Pain { id: string, name: string, cost: string, evidence: 'observed' | 'inferred' }
 export interface RankedPain { painId: string, impact: number, fit: number, priority: number, services: string[], urgency?: number | null }
@@ -216,7 +219,7 @@ export interface Draft { number: number, subject: string, opening: string, kept:
 export interface Check { id: string, name: string, question: string, score: number, passed: boolean }
 
 export interface StepResults {
-  research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[] }
+  research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[], setAside?: SetAside[] }
   qualify: { total: number, summary: string, criteria: { id: string, name: string, score: number, why: string }[] }
   pains: { items: Pain[] }
   /** `note` says why this pain leads, when the priorities alone don't. */

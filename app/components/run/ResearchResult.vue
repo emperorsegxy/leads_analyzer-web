@@ -7,6 +7,9 @@ const looks: Record<Signal['kind'], { icon: IconName, color: Color }> = { news: 
 const factIcons: Record<Fact['kind'], { icon: IconName, color: Color }> = { place: { icon: 'pin', color: 'coral' }, age: { icon: 'flag', color: 'violet' }, people: { icon: 'people', color: 'blue' }, money: { icon: 'coin', color: 'green' } }
 const factStates: Record<Fact['state'], { name: string, color: Color | 'grey' }> = { sourced: { name: 'Sourced', color: 'green' }, unverified: { name: 'Unverified', color: 'amber' }, disputed: { name: 'Disputed', color: 'amber' }, missing: { name: 'No source', color: 'grey' } }
 
+/** An article's date isn't when the thing in it happened, so it says so. */
+const when = (signal: Signal) => signal.written ? `Written about ${longDate(signal.date)}` : longDate(signal.date)
+
 const chosen = ref(props.result.signals.length - 1)
 const current = computed(() => props.result.signals[chosen.value])
 
@@ -36,11 +39,16 @@ const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p
   <div class="stack">
     <div v-if="result.signals.length" class="timeline" :style="{ height: `${height}px` }">
       <i class="line" /><span v-for="month in chart.months" :key="month.left" class="month small muted" :style="{ left: `${month.left}%` }">{{ month.name }}</span>
-      <button v-for="(signal, i) in result.signals" :key="i" type="button" class="bubble" :data-color="looks[signal.kind].color" :aria-label="`${longDate(signal.date)}: ${signal.text}`" :aria-pressed="chosen === i" :style="{ left: `${chart.points[i]!.left}%`, bottom: `${50 + chart.points[i]!.level * 54}px`, animationDelay: `${i * 0.12}s` }" @click="chosen = i"><AppIcon :name="looks[signal.kind].icon" /></button>
+      <button v-for="(signal, i) in result.signals" :key="i" type="button" class="bubble" :data-color="looks[signal.kind].color" :aria-label="`${when(signal)}: ${signal.text}`" :aria-pressed="chosen === i" :style="{ left: `${chart.points[i]!.left}%`, bottom: `${50 + chart.points[i]!.level * 54}px`, animationDelay: `${i * 0.12}s` }" @click="chosen = i"><AppIcon :name="looks[signal.kind].icon" /></button>
     </div>
-    <div v-if="current" class="detail" role="status" :data-color="looks[current.kind].color"><b>{{ longDate(current.date) }}</b><span>{{ current.text }}</span><a v-if="current.url" class="small" :href="current.url" target="_blank" rel="noopener noreferrer">{{ current.source }}</a><span v-else class="small soft">{{ current.source }}</span></div>
+    <div v-if="current" class="detail" role="status" :data-color="looks[current.kind].color"><b>{{ when(current) }}</b><span>{{ current.text }}</span><a v-if="current.url" class="small" :href="current.url" target="_blank" rel="noopener noreferrer">{{ current.source }}</a><span v-else class="small soft">{{ current.source }}</span></div>
     <p v-else class="muted">No dated signals turned up, so the email won’t claim any recent news.</p>
     <div v-for="conflict in result.conflicts" :key="conflict.title" class="conflict"><IconTile icon="warning" color="amber" /><span><b>{{ conflict.title }}</b><span>{{ conflict.detail }}</span></span></div>
+    <details v-if="result.setAside?.length" class="aside">
+      <summary><IconTile icon="search" color="blue" /><span class="grow"><b>{{ result.setAside.length === 1 ? '1 story' : `${result.setAside.length} stories` }} left out</b><span class="soft">Nothing on the page showed it was this company, so no agent used it.</span></span><AppIcon name="next" class="chevron" /></summary>
+      <ul><li v-for="story in result.setAside" :key="story.text">{{ story.text }} <a v-if="story.url" class="small" :href="story.url" target="_blank" rel="noopener noreferrer">{{ story.source }}</a><span v-else class="small soft">{{ story.source }}</span></li></ul>
+      <p class="small soft">Is it really them? Edit details, add that city to the location, and run again from research.</p>
+    </details>
     <div class="facts"><div v-for="fact in result.facts" :key="fact.label" class="fact"><IconTile :icon="factIcons[fact.kind].icon" :color="factIcons[fact.kind].color" /><span class="grow"><span class="small muted">{{ fact.label }}</span><b>{{ fact.value }}</b><span v-if="fact.source && fact.state !== 'sourced'" class="small muted">{{ fact.source }}</span></span><BaseChip :color="factStates[fact.state].color">{{ factStates[fact.state].name }}</BaseChip></div></div>
   </div>
 </template>
@@ -57,6 +65,13 @@ const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p
 .soft { color: var(--ink-soft); }
 .conflict { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; background: #fff8e8; }
 .conflict b { display: block; }
+.aside { border: 1px solid #e6ebf5; border-radius: 16px; padding: 16px 18px; }
+.aside summary { display: flex; align-items: center; gap: 14px; cursor: pointer; list-style: none; }
+.aside summary::-webkit-details-marker { display: none; }
+.aside summary b, .aside summary .soft { display: block; }
+.aside ul { display: grid; gap: 10px; margin: 14px 0; padding-left: 18px; }
+.chevron { flex: none; transition: transform .35s var(--spring); }
+.aside[open] .chevron { transform: rotate(90deg); }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .fact { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid #e6ebf5; border-radius: 18px; }
 .fact b, .fact .grow > .small { display: block; }
