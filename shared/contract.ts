@@ -205,6 +205,7 @@ export interface StartingPoint {
   score: number | null
 }
 
+/** `date` is a day, or just a month when that is all that is known. */
 export interface Signal { date: string, text: string, source: string, url: string | null, kind: 'news' | 'launch' | 'hire' | 'post' }
 export interface Fact { label: string, value: string, state: 'sourced' | 'unverified' | 'disputed' | 'missing', source: string | null, kind: 'place' | 'age' | 'people' | 'money' }
 export interface Pain { id: string, name: string, cost: string, evidence: 'observed' | 'inferred' }

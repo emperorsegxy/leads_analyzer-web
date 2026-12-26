@@ -56,7 +56,7 @@ A `Run` can be `queued` while every worker is busy. Its lead still has the statu
 
 A check, a rewrite or a new service answers straight away with `job` set, and carries on by itself. While it runs, refuse every other change with `409`. When it ends, `job` is `null` and the new drafts and checks are part of the run. After a new service, so are its ranking and match. If it fails, leave the email as it was and say why in `problem`.
 
-`confirmations` holds everything a person should look at first: a contact or a fact the research disputes, a sender who shares a name with someone there, a contact email that isn't at the company's own domain, and someone else at the company who has an email too.
+`confirmations` holds everything a person should look at first: a contact or a fact the research disputes, a sender who shares a name with someone there, a contact email that isn't at the company's own domain or looks like someone else's name, and someone else at the company who has an email too.
 
 Line ids must change when the wording does, so an edit made on old wording can be refused with `409`.
 
@@ -66,7 +66,7 @@ Line ids must change when the wording does, so an edit made on old wording can b
 
 | In `Run.results` | Engine model | Notes |
 | --- | --- | --- |
-| `research` | Research report and `RecentSignals` | Both are text, so signals are split into date, text and source |
+| `research` | Research report and `RecentSignals` | Both are text, so signals are split into date, text and source. `date` can be just a month, like `2026-12` |
 | `qualify` | `LeadScore` | Use the total the flow recomputes, not the model's own |
 | `pains` | `BuyerPainProfile` | Operational and strategic pains in one list |
 | `rank` | `PainPriorityMap` | `impact` is `buyer_impact_score`, `fit` is `service_opportunity_score` |
