@@ -13,7 +13,7 @@ export function useDetailsForm(start: LeadDetails) {
     return found
   })
   /** Worth knowing before paying for research, but not a reason to stop. */
-  const hints = computed(() => ({ contactEmail: addressConcern(form.contactEmail, form.website) }) as Partial<Record<DetailName, string | null>>)
+  const hints = computed(() => ({ contactEmail: addressConcern(form.contactEmail, form.website, form.contactName, form.company) }) as Partial<Record<DetailName, string | null>>)
   /** The details, or null after moving to the first field that needs fixing. */
   async function check(): Promise<LeadDetails | null> {
     tried.value = true
