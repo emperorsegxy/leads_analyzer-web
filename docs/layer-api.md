@@ -6,18 +6,26 @@ Every call carries `Authorization: Bearer <NUXT_API_TOKEN>`. The app has already
 
 ## Leads and runs
 
+A lead is one person at one company, so there is never a second lead for the same person. `companyKey` is the same for everyone at one company, worked out from the website. The lists show one card per company.
+
 | Call | Does | Returns |
 | --- | --- | --- |
 | `GET /leads` | All leads, newest first | `Lead[]` |
-| `POST /leads` | Saves the lead and starts its run. Body: `LeadInput`, `ownerId` and `sender: { name }`, who the email is signed by | `Lead` |
+| `POST /leads` | Saves the lead and starts its run. Body: `LeadInput`, `ownerId` and `sender: { name }`, who the email is signed by. `409` when that person at that company is already a lead | `Lead` |
+| `GET /leads/same-company?website=` | Everyone we already have at the company with this website | `Lead[]` |
+| `PUT /leads/:id/address` | Corrects where the email goes. Needs no new run. Body: `{ email }` | `Lead` |
+| `GET /leads/:id/runs` | Every run of the lead, newest first | `RunSummary[]` |
+| `GET /leads/:id/runs/:runId` | An earlier run as it was, to read. `startingPoints` is empty | `Run` |
 | `GET /leads/:id/run` | Where the run is and what it has found | `Run` |
 | `GET /leads/:id/run/events` | Live updates. See below | `Run` events |
-| `POST /leads/:id/run` | Runs again, from the start or from a later step. Body: `{ passMark, start }`. See below | `Run` |
+| `POST /leads/:id/run` | Runs again, from the start or from a later step. Body: `{ passMark, start, details? }`. See below | `Run` |
 | `GET /dashboard?team=:id` | The dashboard's numbers and lists | `Dashboard` |
 
 ### Running again from a step
 
 `POST /leads/:id/run` takes `{ passMark, start }`. `start` is the step to run from, and every step before it is kept from an earlier run. `Run.startingPoints` lists the steps that can be chosen, with when the evidence was found and the score. It is empty while a run is going.
+
+`details` corrects the company or the contact. It has to start from Research, because findings about the wrong person or website can't be kept. For the same reason, `startingPoints` only counts runs with the details the lead has now. Every run keeps the details it was started with.
 
 Refuse with `409` and a message when an earlier step has no saved result, or when `start` comes after Qualify and the saved score is under the pass mark. Steps that were kept have `reused: true`.
 
@@ -48,7 +56,7 @@ A `Run` can be `queued` while every worker is busy. Its lead still has the statu
 
 A check, a rewrite or a new service answers straight away with `job` set, and carries on by itself. While it runs, refuse every other change with `409`. When it ends, `job` is `null` and the new drafts and checks are part of the run. After a new service, so are its ranking and match. If it fails, leave the email as it was and say why in `problem`.
 
-`confirmations` holds everything a person should look at first: a contact or a fact the research disputes, a sender who shares a name with someone there, and a contact email that isn't at the company's own domain.
+`confirmations` holds everything a person should look at first: a contact or a fact the research disputes, a sender who shares a name with someone there, a contact email that isn't at the company's own domain, and someone else at the company who has an email too.
 
 Line ids must change when the wording does, so an edit made on old wording can be refused with `409`.
 

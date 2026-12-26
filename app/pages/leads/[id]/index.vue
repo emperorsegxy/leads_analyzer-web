@@ -1,12 +1,30 @@
 <script setup lang="ts">
-import type { RerunInput, StepId } from '#shared/contract'
+import type { RerunInput, Run, RunSummary, StepId } from '#shared/contract'
 import { STEPS } from '#shared/contract'
 
-const id = String(useRoute().params.id)
+const route = useRoute()
+const id = String(route.params.id)
 const { allowed } = useWorkspace()
 const { show } = useToast()
-const { ready, run, error, refresh, live, seconds } = useRun(id)
+const { ready, run: latest, error, refresh, live, seconds } = useRun(id)
 await ready
+
+/** An earlier run, opened from the history to read. */
+const past = ref<Run | null>(null)
+const run = computed(() => past.value ?? latest.value)
+const { data: runs, refresh: refreshRuns } = await useFetch<RunSummary[]>(`/api/leads/${id}/runs`, { key: `runs-${id}`, default: () => [] })
+watch(() => latest.value?.state, () => refreshRuns())
+const pastDate = computed(() => runs.value.find(r => r.id === past.value?.id)?.startedAt)
+async function openRun(wanted?: string) {
+  try {
+    past.value = wanted && wanted !== latest.value?.id ? await $fetch<Run>(`/api/leads/${id}/runs/${wanted}`) : null
+    picked.value = null
+  }
+  catch (problem) { show(errorText(problem)) }
+}
+// In the address, so Back returns to the latest run.
+const showRun = (summary?: RunSummary) => navigateTo({ query: summary && summary.id !== latest.value?.id ? { run: summary.id } : {} })
+onMounted(() => watch(() => route.query.run, wanted => openRun(wanted ? String(wanted) : undefined), { immediate: !!route.query.run }))
 
 const working = computed(() => run.value?.steps.find(s => s.state === 'working')?.id)
 const lastDone = computed(() => run.value?.steps.findLast(s => s.state === 'done')?.id)
@@ -23,7 +41,7 @@ const results = computed(() => run.value!.results)
 
 const status = computed(() => {
   if (!run.value) return ''
-  const time = clock(seconds.value)
+  const time = clock(past.value ? past.value.seconds : seconds.value)
   return { queued: 'Waiting for its turn', running: `${time} in`, stopped: `Stopped after scoring, ${time}`, finished: `Finished in ${time}`, failed: 'Something went wrong' }[run.value.state]
 })
 /** For a step that has nothing to show. */
@@ -50,7 +68,7 @@ const head = computed<{ title: string, note?: string }>(() => {
   }[chosen.value]
 })
 
-const canChoose = computed(() => run.value!.state === 'finished' && run.value!.lead.status !== 'sent' && allowed('edit'))
+const canChoose = computed(() => !past.value && run.value!.state === 'finished' && run.value!.lead.status !== 'sent' && allowed('edit'))
 const choosing = ref(false)
 /** The email screen shows the new one being written. */
 async function leadWith(name: string) {
@@ -64,18 +82,33 @@ async function leadWith(name: string) {
   finally { choosing.value = false }
 }
 
-const changing = ref(false)
+const canChange = computed(() => !past.value && !live.value && run.value?.lead.status !== 'sent' && allowed('research'))
+const typed = useTypedDetails()
+const changing = ref<'run' | 'details' | null>(route.query.edit ? 'details' : null)
+const toggle = (what: 'run' | 'details') => (changing.value = changing.value === what ? null : what)
+onBeforeUnmount(() => (typed.value = null))
+
 const restarting = ref(false)
-async function runAgain(body: RerunInput) {
+async function save(change: () => Promise<unknown>) {
   restarting.value = true
   try {
-    run.value = await $fetch(`/api/leads/${id}/run`, { method: 'POST', body })
-    picked.value = null
-    changing.value = false
+    await change()
+    clearNuxtData(`email-${id}`)
+    changing.value = typed.value = null
   }
   catch (problem) { show(errorText(problem)) }
   finally { restarting.value = false }
 }
+const runAgain = (body: RerunInput) => save(async () => {
+  latest.value = await $fetch(`/api/leads/${id}/run`, { method: 'POST', body })
+  picked.value = null
+  await refreshRuns()
+})
+const correctAddress = (email: string) => save(async () => {
+  await $fetch(`/api/leads/${id}/address`, { method: 'PUT', body: { email } })
+  await Promise.all([refresh(), refreshRuns()])
+  show('Address saved')
+})
 </script>
 
 <template>
@@ -87,15 +120,19 @@ async function runAgain(body: RerunInput) {
           <div class="row"><UserAvatar :name="run.lead.company" color="blue" :size="52" class="square" /><div><h1>{{ run.lead.company }}</h1><p class="muted">{{ run.contact.name }}, {{ run.contact.title }}</p></div></div>
           <div class="actions">
             <span class="muted" role="status">{{ status }}</span>
-            <button v-if="!live && run.lead.status !== 'sent' && allowed('research')" type="button" class="btn" :class="{ primary: run.state !== 'finished' }" :aria-expanded="changing" @click="changing = !changing"><AppIcon name="retry" :size="17" />Run again</button>
-            <span v-if="run.state === 'finished'" class="celebrate"><ColourBurst /><NuxtLink :to="`/leads/${id}/review`" class="btn primary"><AppIcon name="mail" :size="19" />{{ run.lead.status === 'sent' ? 'See the email' : 'Review the email' }}</NuxtLink></span>
+            <template v-if="canChange"><button type="button" class="btn" :aria-expanded="changing === 'details'" @click="toggle('details')"><AppIcon name="write" :size="17" />Edit details</button><button type="button" class="btn" :class="{ primary: run.state !== 'finished' }" :aria-expanded="changing === 'run'" @click="toggle('run')"><AppIcon name="retry" :size="17" />Run again</button></template>
+            <span v-if="!past && run.state === 'finished'" class="celebrate"><ColourBurst /><NuxtLink :to="`/leads/${id}/review`" class="btn primary"><AppIcon name="mail" :size="19" />{{ run.lead.status === 'sent' ? 'See the email' : 'Review the email' }}</NuxtLink></span>
           </div>
         </div>
         <StepTrack v-model="chosen" :run="run" />
         <p v-if="run.problem" class="problem" role="alert">{{ run.problem }}</p>
       </section>
 
-      <Transition name="pop"><RestartCard v-if="changing" :run="run" :busy="restarting" @start="runAgain" /></Transition>
+      <Transition name="pop"><p v-if="past" class="earlier" role="status"><AppIcon name="clock" :size="20" /><span class="grow">This is an earlier run{{ pastDate ? ` from ${shortTime(pastDate)}` : '' }}. It’s here to read.</span><button type="button" class="btn" @click="showRun()">Back to the latest</button></p></Transition>
+      <Transition name="pop" mode="out-in">
+        <RestartCard v-if="canChange && changing === 'run'" :run="run" :busy="restarting" @start="runAgain" />
+        <EditDetails v-else-if="canChange && changing === 'details'" :run="run" :typed="typed" :busy="restarting" @start="runAgain" @address="correctAddress" @close="changing = null" />
+      </Transition>
 
       <div class="cols">
         <section class="card panel">
@@ -114,7 +151,7 @@ async function runAgain(body: RerunInput) {
             </div>
           </Transition>
         </section>
-        <KnownSoFar :steps="run.steps" @open="chosen = $event" />
+        <div class="side"><KnownSoFar :steps="run.steps" @open="chosen = $event" /><RunHistory v-if="runs.length > 1" :runs="runs" :open="run.id" @open="showRun" /></div>
       </div>
       <SampleNote v-if="run.sample" />
     </template>
@@ -132,6 +169,10 @@ h1 { font-size: 26px; }
 .celebrate .btn { position: relative; }
 .problem { margin-top: 20px; padding: 14px 18px; border-radius: 16px; background: var(--coral-tint); color: var(--coral); }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; margin-top: 24px; }
+.side { display: grid; gap: 24px; min-width: 0; }
+.earlier { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 20px; padding: 14px 16px 14px 22px; border-radius: 20px; background: var(--amber-tint); color: var(--ink-soft); }
+.earlier svg { flex: none; color: var(--amber); }
+.earlier .btn { background: var(--surface); }
 .panel { min-height: 380px; padding: 32px; }
 .waiting { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 316px; text-align: center; }
 .waiting h2 { margin-top: 12px; font-size: 20px; }

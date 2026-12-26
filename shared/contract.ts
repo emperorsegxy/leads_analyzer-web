@@ -112,6 +112,10 @@ export interface Lead {
   note: string
   ownerId: string
   teamId: string | null
+  /** The same for everyone at one company, so their leads can be shown together. */
+  companyKey: string
+  /** How many times the agents have run for this lead. */
+  runs: number
 }
 
 export interface WaitingItem {
@@ -160,9 +164,21 @@ export const leadInputSchema = z.object({
 })
 export type LeadInput = z.output<typeof leadInputSchema>
 export type LeadDraft = z.input<typeof leadInputSchema>
-/** `start` is the step to run from. Steps before it are kept from an earlier run. */
-export const rerunSchema = z.object({ passMark: passMarkSchema, start: z.enum(STEPS.map(s => s.id)).default('research') })
+/** What we know about the company and the person before any research. */
+export const leadDetailsSchema = leadInputSchema.omit({ passMark: true })
+export type LeadDetails = z.output<typeof leadDetailsSchema>
+/**
+ * `start` is the step to run from. Steps before it are kept from an earlier run.
+ * Corrected `details` have to start from Research, because they change what is looked up.
+ */
+export const rerunSchema = z.object({ passMark: passMarkSchema, start: z.enum(STEPS.map(s => s.id)).default('research'), details: leadDetailsSchema.optional() })
 export type RerunInput = z.output<typeof rerunSchema>
+/** The agents never use the address, so correcting it needs no new run. */
+export const addressSchema = z.object({ email: leadInputSchema.shape.contactEmail })
+export const websiteSchema = leadInputSchema.shape.website
+/** Whether two spellings of a name are the same person. */
+export const samePerson = (a: string, b: string) => tidy(a) === tidy(b)
+const tidy = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 
 // ── A run and what each step found ───────────────────────────────────
 
@@ -210,8 +226,25 @@ export interface StepResults {
   check: { drafts: { number: number, checks: Check[] }[] }
 }
 
+/** One line of a lead's history. */
+export interface RunSummary {
+  id: string
+  state: Run['state']
+  startedAt: string
+  seconds: number
+  /** Who it was about. Details can be corrected between runs. */
+  contact: string
+  email: string
+  passMark: number
+  start: StepId
+  score: number | null
+  offer: string | null
+}
+
 export interface Run {
+  id: string
   lead: Lead
+  details: LeadDetails
   contact: { name: string, title: string, email: string }
   /** `queued` means other runs are using every worker. */
   state: 'queued' | 'running' | 'stopped' | 'finished' | 'failed'

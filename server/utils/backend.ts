@@ -1,5 +1,5 @@
 import { createError, useRuntimeConfig } from 'nuxt/server'
-import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, RerunInput, Review, Role, Run, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
+import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, RerunInput, Review, Role, Run, RunSummary, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
 
 /** The one seam between this app and your layer in front of the engine. */
 export interface Backend {
@@ -12,14 +12,21 @@ export interface Backend {
 
   dashboard(teamId: string): Promise<Dashboard>
   leads(): Promise<Lead[]>
+  /** Everyone we already have at the company with this website. */
+  sameCompany(website: string): Promise<Lead[]>
 
-  /** Creates the lead and starts its first run. */
+  /** Creates the lead and starts its first run. Must refuse someone we already have. */
   startLead(input: LeadInput, owner: Member): Promise<Lead>
   run(leadId: string): Promise<Run | null>
   /** The run now, then again each time it changes, until it ends or `signal` stops it. */
   watchRun(leadId: string, signal: AbortSignal): AsyncIterable<Run>
-  /** Starts again from the beginning with a different pass mark. */
+  /** Starts a new run, from a step or with corrected details. The earlier ones are kept. */
   rerun(leadId: string, input: RerunInput): Promise<Run>
+  /** Every run of the lead, newest first. */
+  history(leadId: string): Promise<RunSummary[]>
+  /** An earlier run as it was, to read. */
+  earlierRun(leadId: string, runId: string): Promise<Run | null>
+  correctAddress(leadId: string, email: string): Promise<Lead>
 
   /** Null until a run has finished. */
   review(leadId: string, reader: Member): Promise<Review | null>
@@ -72,8 +79,8 @@ export function useBackend(): Backend {
   }
   sample ??= createSampleBackend()
   if (!api) return sample
-  const { dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, leadWithService, watchReview, sendEmail } = api
-  return { ...sample, dashboard, leads, startLead, run, watchRun, rerun, review, saveEmail, checkEmail, rewriteEmail, leadWithService, watchReview, sendEmail }
+  const { dashboard, leads, sameCompany, startLead, run, watchRun, rerun, history, earlierRun, correctAddress, review, saveEmail, checkEmail, rewriteEmail, leadWithService, watchReview, sendEmail } = api
+  return { ...sample, dashboard, leads, sameCompany, startLead, run, watchRun, rerun, history, earlierRun, correctAddress, review, saveEmail, checkEmail, rewriteEmail, leadWithService, watchReview, sendEmail }
 }
 
 /** True for sample data, and while the API only covers leads. Never in production. */

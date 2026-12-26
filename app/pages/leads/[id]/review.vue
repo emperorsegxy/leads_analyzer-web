@@ -146,7 +146,7 @@ onMounted(() => {
 
           <template v-if="allowed('send')">
             <div class="notice" :class="mailbox ? 'green' : 'blue'"><IconTile :icon="mailbox ? 'tick' : 'mail'" :color="mailbox ? 'green' : 'blue'" class="white" /><span class="grow"><b>{{ mailbox ? 'Sending from your mailbox' : 'Connect your mailbox to send' }}</b><span>{{ mailbox ? `${mailbox.email} is connected.` : `Emails go out from ${me?.member.email}. We can send, not read.` }}</span></span><template v-if="!mailbox"><button v-for="provider in mailProviders" :key="provider" type="button" class="btn primary" @click="connect(provider)">Connect{{ mailProviders.length > 1 ? ` ${providerLabels[provider].name}` : '' }}</button></template></div>
-            <fieldset v-if="review.confirmations.length"><legend>Only you can confirm {{ review.confirmations.length === 1 ? 'this' : 'these' }}</legend><ConfirmCard v-for="item in review.confirmations" :key="item.id" :title="item.title" :detail="item.detail" :model-value="confirmed.includes(item.id)" @update:model-value="tick(item.id, $event)" /></fieldset>
+            <fieldset v-if="review.confirmations.length"><legend>Only you can confirm {{ review.confirmations.length === 1 ? 'this' : 'these' }}</legend><ConfirmCard v-for="item in review.confirmations" :key="item.id" :title="item.title" :detail="item.detail" :model-value="confirmed.includes(item.id)" @update:model-value="tick(item.id, $event)" /><NuxtLink v-if="!review.sentAt && allowed('research')" :to="`/leads/${id}?edit=1`" class="correct"><AppIcon name="write" :size="16" />Something’s wrong? Correct their details</NuxtLink></fieldset>
           </template>
 
           <div class="actions">
@@ -218,4 +218,5 @@ legend { font-size: 18px; font-weight: 600; letter-spacing: -.022em; }
 .tile.solid { position: relative; background: var(--primary); color: #fff; }
 @keyframes arrive { from { transform: translate(-120px, 60px) scale(.5) rotate(-20deg); opacity: 0; } }
 @media (max-width: 980px) { .cols { grid-template: 'letter' 'trail' 'below' / minmax(0, 1fr); gap: 20px; } .letter { padding: 24px 18px; } }
+.correct { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; justify-self: start; }
 </style>
