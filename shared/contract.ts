@@ -214,7 +214,7 @@ export interface Signal { date: string, text: string, source: string, url: strin
 export interface SetAside { text: string, source: string, url: string | null }
 /** Earlier news that was opened again. `confirmedDate` is the date on the page now. */
 export interface RecheckKept { url: string, claim: string, confirmedDate?: string, confirmed_date?: string, status?: string }
-/** Earlier news that did not hold. `reason` is one of: expired, page wouldn't open, not about them, not found. */
+/** Earlier news that did not hold. `reason` is one of: expired, page wouldn't open, not about them, not found, not supported, date unclear. */
 export interface RecheckGone { url: string, claim: string, reason: string, detail?: string }
 export interface Recheck { kept: RecheckKept[], gone: RecheckGone[] }
 export interface Fact { label: string, value: string, state: 'sourced' | 'unverified' | 'disputed' | 'missing', source: string | null, kind: 'place' | 'age' | 'people' | 'money' }

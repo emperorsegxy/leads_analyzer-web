@@ -1,7 +1,19 @@
 import { longDate } from './labels'
 
-export const GONE_REASONS = ['expired', "page wouldn't open", 'not about them', 'not found'] as const
+export const GONE_REASONS = ['expired', "page wouldn't open", 'not about them', 'not found', 'not supported', 'date unclear'] as const
 export type GoneReason = (typeof GONE_REASONS)[number]
+
+const GONE_WHY: Record<GoneReason, string> = {
+  'expired': 'expired',
+  "page wouldn't open": "page wouldn't open",
+  'not about them': 'not about them',
+  'not found': 'not found',
+  'not supported': 'The page no longer backs up the claim',
+  'date unclear': 'The story date is unclear',
+}
+
+/** Plain wording for a gone reason. Unknown future reasons still show as written. */
+export const goneWhy = (reason: string) => GONE_WHY[reason as GoneReason] ?? reason
 
 export interface RecheckKept {
   url: string | null
@@ -30,6 +42,7 @@ export interface RecheckGoneView {
   claim: string
   url: string | null
   reason: string
+  why: string
   detail: string | null
 }
 export interface RecheckView {
@@ -107,6 +120,7 @@ export function recheckView(recheck: Recheck | null): RecheckView | null {
       claim: item.claim,
       url: item.url,
       reason: item.reason,
+      why: goneWhy(item.reason),
       detail: item.detail,
     })),
   }

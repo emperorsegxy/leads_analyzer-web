@@ -64,7 +64,7 @@ const recheck = computed(() => recheckView(readRecheck({ result: props.result, s
         <span class="soft">Each item was opened again. It is no longer used.</span>
         <span v-for="item in recheck.gone" :key="item.url ?? item.claim" class="item">
           <span>{{ item.claim }}</span>
-          <span class="small muted">{{ item.reason }}</span>
+          <span class="small muted">{{ item.why }}</span>
           <span v-if="item.detail" class="small muted">{{ item.detail }}</span>
           <a v-if="item.url" class="small" :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.url }}</a>
         </span>

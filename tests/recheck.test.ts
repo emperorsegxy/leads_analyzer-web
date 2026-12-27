@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { longDate } from '../app/utils/labels'
-import { readRecheck, recheckView } from '../app/utils/recheck'
+import { GONE_REASONS, goneWhy, readRecheck, recheckView } from '../app/utils/recheck'
 
 const kept = {
   url: 'https://harbourhomes.example/news/showroom',
@@ -97,5 +97,80 @@ describe('rechecked earlier news', () => {
     expect(vue).toMatch(/checked again/)
     expect(page).toContain('ResearchResult')
     expect(page).toMatch(/:step="step"/)
+  })
+})
+
+describe('gone reasons a salesperson can read', () => {
+  it('lists not supported and date unclear with the other gone reasons', () => {
+    expect(GONE_REASONS).toEqual(['expired', "page wouldn't open", 'not about them', 'not found', 'not supported', 'date unclear'])
+  })
+
+  it('says the page no longer backs up the claim when the reason is not supported', () => {
+    const item = { url: 'https://harbourhomes.example/news/showroom', claim: 'Opened a showroom', reason: 'not supported', detail: 'The page no longer mentions the showroom.' }
+    const view = recheckView(readRecheck({ result: { ...research, recheck: { kept: [], gone: [item] } } }))
+    expect(view!.gone[0]).toMatchObject({ claim: item.claim, url: item.url, reason: 'not supported' })
+    expect(view!.gone[0]!.why.toLowerCase()).toMatch(/page no longer backs up the claim/)
+    expect(goneWhy('not supported').toLowerCase()).toMatch(/page no longer backs up the claim/)
+  })
+
+  it('says the story date is unclear when the reason is date unclear', () => {
+    const item = { url: 'https://harbourhomes.example/jobs/sales', claim: 'Hiring sales lead', reason: 'date unclear', detail: 'The page has no date that can be checked.' }
+    const view = recheckView(readRecheck({ result: { ...research, recheck: { kept: [], gone: [item] } } }))
+    expect(view!.gone[0]).toMatchObject({ claim: item.claim, url: item.url, reason: 'date unclear' })
+    expect(view!.gone[0]!.why.toLowerCase()).toMatch(/story date is unclear/)
+    expect(goneWhy('date unclear').toLowerCase()).toMatch(/story date is unclear/)
+  })
+
+  it('shows Harbour Gifts gone news as not supported in plain words', () => {
+    const item = { url: 'https://harbourgifts.example/news/workshop', claim: 'Opened a gift workshop', reason: 'not supported', detail: 'The workshop is no longer on the page.' }
+    const view = recheckView(readRecheck({ result: { headline: 'Harbour Gifts opened a workshop', signals: [], facts: [], conflicts: [], recheck: { kept: [], gone: [item] } } }))
+    expect(view!.gone[0]!.claim).toBe('Opened a gift workshop')
+    expect(view!.gone[0]!.why.toLowerCase()).toMatch(/page no longer backs up the claim/)
+  })
+
+  it('shows Northwind Clinics gone news as date unclear in plain words', () => {
+    const item = { url: 'https://northwindclinics.example/blog/hours', claim: 'Opened Saturday hours', reason: 'date unclear', detail: 'The post has no clear day or month.' }
+    const view = recheckView(readRecheck({ result: { headline: 'Northwind Clinics changed its hours', signals: [], facts: [], conflicts: [], recheck: { kept: [], gone: [item] } } }))
+    expect(view!.gone[0]!.claim).toBe('Opened Saturday hours')
+    expect(view!.gone[0]!.why.toLowerCase()).toMatch(/story date is unclear/)
+  })
+
+  it('still shows an unknown future gone reason without crashing', () => {
+    const item = { url: 'https://harbourgifts.example/news/later', claim: 'Started a loyalty card', reason: 'moved elsewhere', detail: 'The story now lives on another site.' }
+    expect(() => recheckView(readRecheck({ result: { ...research, recheck: { kept: [], gone: [item] } } }))).not.toThrow()
+    const view = recheckView(readRecheck({ result: { ...research, recheck: { kept: [], gone: [item] } } }))
+    expect(view!.gone[0]).toMatchObject({ claim: item.claim, url: item.url, reason: 'moved elsewhere' })
+    expect(view!.gone[0]!.why).toBeTruthy()
+    expect(goneWhy('moved elsewhere')).toBeTruthy()
+  })
+
+  it('shows the plain gone wording on the Research step', () => {
+    const vue = readFileSync('app/components/run/ResearchResult.vue', 'utf8')
+    expect(vue).toMatch(/item\.why/)
+  })
+})
+
+describe('month-only confirmed dates', () => {
+  it('shows a full November range as November 2026', () => {
+    expect(longDate('2026-11-01 to 2026-11-30')).toBe('November 2026')
+  })
+
+  it('still shows a single November day as 15 November 2026', () => {
+    expect(longDate('2026-11-15')).toBe('15 November 2026')
+  })
+
+  it('shows a Harbour Gifts leap February range as February 2024', () => {
+    expect(longDate('2024-02-01 to 2024-02-29')).toBe('February 2024')
+  })
+
+  it('shows a Northwind Clinics April range as April 2026', () => {
+    expect(longDate('2026-04-01 to 2026-04-30')).toBe('April 2026')
+  })
+
+  it('shows a kept Harbour Homes date range as the month, not the first day', () => {
+    const item = { url: 'https://harbourhomes.example/news/showroom', claim: 'Opened a showroom', confirmed_date: '2026-11-01 to 2026-11-30', status: 'kept' }
+    const view = recheckView(readRecheck({ result: { ...research, recheck: { kept: [item], gone: [] } } }))
+    expect(view!.kept[0]!.when).toContain('November 2026')
+    expect(view!.kept[0]!.when).not.toContain('1 November 2026')
   })
 })

@@ -48,7 +48,15 @@ export function clock(seconds: number) {
 const STEP_MINUTES: Record<StepId, number> = { research: 8, qualify: 1, pains: 2, rank: 1, match: 1, write: 3, check: 2 }
 export const minutesFrom = (start: StepId) => STEPS.slice(STEPS.findIndex(s => s.id === start)).reduce((sum, s) => sum + STEP_MINUTES[s.id], 0)
 export const shortTime = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
-/** Some news only has a month, such as "2026-12". */
-export const longDate = (iso: string) => new Date(`${iso.length === 7 ? `${iso}-01` : iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: iso.length === 7 ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+/** Some news only has a month, such as "2026-12" or "2026-11-01 to 2026-11-30". */
+export function longDate(iso: string) {
+  const range = iso.trim().match(/^(\d{4})-(\d{2})-01 to \1-\2-(\d{2})$/)
+  if (range) {
+    const year = Number(range[1]), month = Number(range[2]), last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    if (Number(range[3]) === last) return new Date(`${range[1]}-${range[2]}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  }
+  const monthOnly = iso.length === 7
+  return new Date(`${monthOnly ? `${iso}-01` : iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: monthOnly ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
 /** What to say when someone comes back from connecting their mailbox. */
 export const mailboxNews: Record<string, string> = { connected: 'Mailbox connected', mismatch: 'Connect the mailbox you sign in with.', failed: 'The mailbox didn’t connect. Try again.' }
