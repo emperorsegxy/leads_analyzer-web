@@ -8,7 +8,7 @@ const GONE_WHY: Record<GoneReason, string> = {
   "page wouldn't open": "page wouldn't open",
   'not about them': 'not about them',
   'not found': 'not found',
-  'not supported': 'The page no longer backs up the claim',
+  'not supported': 'Couldn’t confirm the claim from the page',
   'date unclear': 'The story date is unclear',
 }
 

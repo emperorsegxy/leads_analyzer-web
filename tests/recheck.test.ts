@@ -105,12 +105,13 @@ describe('gone reasons a salesperson can read', () => {
     expect(GONE_REASONS).toEqual(['expired', "page wouldn't open", 'not about them', 'not found', 'not supported', 'date unclear'])
   })
 
-  it('says the page no longer backs up the claim when the reason is not supported', () => {
+  it('says we couldn’t confirm the claim from the page when the reason is not supported', () => {
     const item = { url: 'https://harbourhomes.example/news/showroom', claim: 'Opened a showroom', reason: 'not supported', detail: 'The page no longer mentions the showroom.' }
     const view = recheckView(readRecheck({ result: { ...research, recheck: { kept: [], gone: [item] } } }))
     expect(view!.gone[0]).toMatchObject({ claim: item.claim, url: item.url, reason: 'not supported' })
-    expect(view!.gone[0]!.why.toLowerCase()).toMatch(/page no longer backs up the claim/)
-    expect(goneWhy('not supported').toLowerCase()).toMatch(/page no longer backs up the claim/)
+    expect(view!.gone[0]!.why).toBe('Couldn’t confirm the claim from the page')
+    expect(goneWhy('not supported')).toBe('Couldn’t confirm the claim from the page')
+    expect(view!.gone[0]!.why.toLowerCase()).not.toMatch(/backs up the claim/)
   })
 
   it('says the story date is unclear when the reason is date unclear', () => {
@@ -125,7 +126,7 @@ describe('gone reasons a salesperson can read', () => {
     const item = { url: 'https://harbourgifts.example/news/workshop', claim: 'Opened a gift workshop', reason: 'not supported', detail: 'The workshop is no longer on the page.' }
     const view = recheckView(readRecheck({ result: { headline: 'Harbour Gifts opened a workshop', signals: [], facts: [], conflicts: [], recheck: { kept: [], gone: [item] } } }))
     expect(view!.gone[0]!.claim).toBe('Opened a gift workshop')
-    expect(view!.gone[0]!.why.toLowerCase()).toMatch(/page no longer backs up the claim/)
+    expect(view!.gone[0]!.why).toBe('Couldn’t confirm the claim from the page')
   })
 
   it('shows Northwind Clinics gone news as date unclear in plain words', () => {
