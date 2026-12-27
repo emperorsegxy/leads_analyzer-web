@@ -43,6 +43,7 @@ const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p
     </div>
     <div v-if="current" class="detail" role="status" :data-color="looks[current.kind].color"><b>{{ when(current) }}</b><span>{{ current.text }}</span><a v-if="current.url" class="small" :href="current.url" target="_blank" rel="noopener noreferrer">{{ current.source }}</a><span v-else class="small soft">{{ current.source }}</span></div>
     <p v-else class="muted">No dated signals turned up, so the email won’t claim any recent news.</p>
+    <div v-if="result.problems?.length" class="conflict"><IconTile icon="search" color="amber" /><span><b>Part of the research didn’t work</b><span v-for="problem in result.problems" :key="problem">{{ problem }}</span><span class="small muted">Run again from Research to try it once more.</span></span></div>
     <div v-for="conflict in result.conflicts" :key="conflict.title" class="conflict"><IconTile icon="warning" color="amber" /><span><b>{{ conflict.title }}</b><span>{{ conflict.detail }}</span></span></div>
     <details v-if="result.setAside?.length" class="aside">
       <summary><IconTile icon="search" color="blue" /><span class="grow"><b>{{ result.setAside.length === 1 ? '1 story' : `${result.setAside.length} stories` }} left out</b><span class="soft">Nothing on the page showed it was this company, so no agent used it.</span></span><AppIcon name="next" class="chevron" /></summary>
@@ -64,7 +65,7 @@ const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p
 .detail { display: grid; padding: 16px 18px; border-radius: 16px; background: var(--c-tint); transition: background .4s; }
 .soft { color: var(--ink-soft); }
 .conflict { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; background: #fff8e8; }
-.conflict b { display: block; }
+.conflict b, .conflict b ~ span { display: block; }
 .aside { border: 1px solid #e6ebf5; border-radius: 16px; padding: 16px 18px; }
 .aside summary { display: flex; align-items: center; gap: 14px; cursor: pointer; list-style: none; }
 .aside summary::-webkit-details-marker { display: none; }
