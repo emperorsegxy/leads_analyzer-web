@@ -52,11 +52,14 @@ A `Run` can be `queued` while every worker is busy. Its lead still has the statu
 | `POST /leads/:id/email/check` | Starts checking the edited email, without rewording it. Body: `{ memberId }` | `Review` |
 | `POST /leads/:id/email/rewrite` | Starts a new draft from the saved research, then checks it. Body: `{ note, memberId }` | `Review` |
 | `POST /leads/:id/email/service` | Starts a new email that leads with another service from the shortlist. Body: `{ name, memberId }` | `Review` |
+| `PUT /leads/:id/email/feedback` | Keeps whether someone agrees with a check. `agrees: null` takes it back. Body: `{ draft, check, agrees, reason, memberId }` | `Review` |
 | `POST /leads/:id/email/send` | Sends from the person's mailbox. Body: `{ confirmed, memberId }` | `Review` |
 
 A check, a rewrite or a new service answers straight away with `job` set, and carries on by itself. While it runs, refuse every other change with `409`. When it ends, `job` is `null` and the new drafts and checks are part of the run. After a new service, so are its ranking and match. If it fails, leave the email as it was and say why in `problem`.
 
 `confirmations` holds everything a person should look at first: a contact or a fact the research disputes, a sender who shares a name with someone there, a contact email that isn't at the company's own domain or looks like someone else's name, and someone else at the company who has an email too.
+
+`judged` lists the checks on the email as it stands, each with the reader's own `feedback`. It is empty once the email is edited, until it's checked again. Feedback never changes the email or its result. Refuse it with `409` when `draft` isn't the one on screen.
 
 Line ids must change when the wording does, so an edit made on old wording can be refused with `409`.
 
@@ -74,6 +77,7 @@ Line ids must change when the wording does, so an edit made on old wording can b
 | `write` | `OutreachEmail`, once per attempt | One per `write` event |
 | `check` | `ValidationResult`, once per attempt | Use the engine's pass rule: every blocking check, and two of the three tone checks |
 | `Review.confirmations` | `reviewer_warnings` | One entry per warning, such as a disputed job title or a sender's name matching someone at the lead |
+| `Review.judged` | `ValidationResult` and `as_judged` | `overruled` is true when a rule in the code changed what the checker said |
 | `EmailLine.trail` | `traced` event | The pain and the sourced finding behind each line, found after the last check |
 
 ## Everything else

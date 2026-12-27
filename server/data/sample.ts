@@ -34,6 +34,8 @@ export interface LeadRecord {
   job?: { kind: 'check' | 'rewrite' | 'service', startedAt: number, note: string } | null
   checks: 'passed' | 'failed' | 'stale'
   sentAt: string | null
+  /** What people said about the checks, by `draft/check/member`. */
+  feedback?: Record<string, { agrees: boolean, reason: string }>
   isNew: boolean
   /** Earlier runs, oldest first, as they looked when the next one began. */
   past?: { run: Run, startedAt: string }[]

@@ -61,6 +61,7 @@ export function createHttpBackend(baseURL: string, token: string): Backend {
     checkEmail: (id, editor) => call(`/leads/${at(id)}/email/check`, 'POST', { memberId: editor.id }),
     rewriteEmail: (id, note, editor) => call(`/leads/${at(id)}/email/rewrite`, 'POST', { note, memberId: editor.id }),
     leadWithService: (id, name, editor) => call(`/leads/${at(id)}/email/service`, 'POST', { name, memberId: editor.id }),
+    judgeCheck: (id, input, reader) => call(`/leads/${at(id)}/email/feedback`, 'PUT', { ...input, memberId: reader.id }),
     watchReview: (id, reader, signal) => watch<Review>(`leads/${at(id)}/email/events?as=${at(reader.id)}`, signal),
     sendEmail: (id, confirmed, sender) => call(`/leads/${at(id)}/email/send`, 'POST', { confirmed, memberId: sender.id }),
     services: () => call('/services'),

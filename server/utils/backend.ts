@@ -1,5 +1,5 @@
 import { createError, useRuntimeConfig } from 'nuxt/server'
-import type { Dashboard, EmailEdit, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, RerunInput, Review, Role, Run, RunSummary, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
+import type { Dashboard, EmailEdit, FeedbackInput, Invite, InviteInput, Lead, LeadInput, Mailbox, MailboxProvider, MailboxTokens, Me, Member, RerunInput, Review, Role, Run, RunSummary, Service, SignInSettings, Team, TeamInput } from '#shared/contract'
 
 /** The one seam between this app and your layer in front of the engine. */
 export interface Backend {
@@ -37,6 +37,8 @@ export interface Backend {
   rewriteEmail(leadId: string, note: string, editor: Member): Promise<Review>
   /** Starts a new email that leads with another service from the shortlist. Watch the review to see how it goes. */
   leadWithService(leadId: string, name: string, editor: Member): Promise<Review>
+  /** Keeps whether someone agrees with a check, to improve the agents. Changes nothing about the email. */
+  judgeCheck(leadId: string, input: FeedbackInput, reader: Member): Promise<Review>
   /** The email now, then again each time a check or a rewrite moves on, until it's done or `signal` stops it. */
   watchReview(leadId: string, reader: Member, signal: AbortSignal): AsyncIterable<Review>
   /** Must refuse unless the email passed its checks, hasn't been sent, and every confirmation is ticked. */
@@ -79,8 +81,8 @@ export function useBackend(): Backend {
   }
   sample ??= createSampleBackend()
   if (!api) return sample
-  const { dashboard, leads, sameCompany, startLead, run, watchRun, rerun, history, earlierRun, correctAddress, review, saveEmail, checkEmail, rewriteEmail, leadWithService, watchReview, sendEmail } = api
-  return { ...sample, dashboard, leads, sameCompany, startLead, run, watchRun, rerun, history, earlierRun, correctAddress, review, saveEmail, checkEmail, rewriteEmail, leadWithService, watchReview, sendEmail }
+  const { dashboard, leads, sameCompany, startLead, run, watchRun, rerun, history, earlierRun, correctAddress, review, saveEmail, checkEmail, rewriteEmail, leadWithService, judgeCheck, watchReview, sendEmail } = api
+  return { ...sample, dashboard, leads, sameCompany, startLead, run, watchRun, rerun, history, earlierRun, correctAddress, review, saveEmail, checkEmail, rewriteEmail, leadWithService, judgeCheck, watchReview, sendEmail }
 }
 
 /** True for sample data, and while the API only covers leads. A live site needs it turned on, and must be locked: see `lockedSite.ts`. */

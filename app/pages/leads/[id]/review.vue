@@ -61,6 +61,9 @@ const rewrite = () => run(async () => {
   review.value = await $fetch<Review>(`/api/leads/${id}/email/rewrite`, { method: 'POST', body: { note: note.value } })
   mode.value = 'read'
 })
+const judge = (check: string, agrees: boolean | null, reason: string) => run(async () => {
+  review.value = await $fetch<Review>(`/api/leads/${id}/email/feedback`, { method: 'PUT', body: { draft: review.value!.draft, check, agrees, reason } })
+})
 /** Goes up when the agents hand the email back, so it settles in again. */
 const version = ref(0)
 watch(job, (now, before) => {
@@ -157,6 +160,8 @@ onMounted(() => {
           <div v-if="review.noDatedReason && review.checks === 'passed' && mode === 'read'" class="notice amber"><IconTile icon="clock" color="amber" class="white" /><span class="grow"><b>No dated reason found</b><span>Research found no recent news about them, so the email doesn’t say why now. You can still send it.</span></span></div>
           <div v-if="review.weak && mode === 'read'" class="notice amber"><IconTile icon="warning" color="amber" class="white" /><span class="grow"><b>This may be a weak lead</b><span>{{ review.weak }} You can still send it.</span></span></div>
           <Transition name="pop"><form v-if="mode === 'rewrite'" class="notice pink ask" @submit.prevent="rewrite"><label class="label" for="note">What should the writer change?</label><textarea id="note" ref="noteField" v-model="note" class="field" rows="2" maxlength="500" /><div class="wrap-row"><button v-for="idea in ideas" :key="idea" type="button" class="btn light" @click="note = idea">{{ idea }}</button><button class="btn primary last" :disabled="busy || !note.trim()">Write a new draft</button></div></form></Transition>
+
+          <JudgeChecks v-if="review.judged?.length && allowed('edit') && mode === 'read'" :key="review.draft ?? 0" :checks="review.judged" :busy="busy" @judge="judge" />
 
           <template v-if="allowed('send')">
             <div class="notice" :class="mailbox ? 'green' : 'blue'"><IconTile :icon="mailbox ? 'tick' : 'mail'" :color="mailbox ? 'green' : 'blue'" class="white" /><span class="grow"><b>{{ mailbox ? 'Sending from your mailbox' : 'Connect your mailbox to send' }}</b><span>{{ mailbox ? `${mailbox.email} is connected.` : `Emails go out from ${me?.member.email}. We can send, not read.` }}</span></span><template v-if="!mailbox"><button v-for="provider in mailProviders" :key="provider" type="button" class="btn primary" @click="connect(provider)">Connect{{ mailProviders.length > 1 ? ` ${providerLabels[provider].name}` : '' }}</button></template></div>

@@ -217,6 +217,14 @@ export function createSampleBackend(data = createSampleData(), clock = Date.now)
       lead.job = { kind: 'service', startedAt: clock(), note: name }
       return reviewOf(lead, editor)
     },
+    async judgeCheck(id, { draft, check, agrees, reason }, reader) {
+      const lead = unsentLead(id)
+      const now = reviewOf(lead, reader)
+      if (draft !== now.draft || !now.judged!.some(c => c.id === check)) throw new RuleError('This email has changed since you opened it. Reload the page to see the latest.')
+      const { [`${draft}/${check}/${reader.id}`]: _, ...others } = lead.feedback ?? {}
+      lead.feedback = agrees === null ? others : { ...others, [`${draft}/${check}/${reader.id}`]: { agrees, reason } }
+      return reviewOf(lead, reader)
+    },
     async sendEmail(id, confirmed, sender) {
       const lead = unsentLead(id)
       if (!data.mailboxes[sender.id]) throw new RuleError('Connect your mailbox first.')
