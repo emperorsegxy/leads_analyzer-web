@@ -30,5 +30,5 @@ a b, a .small { display: block; }
 .arrow { transition: transform .25s var(--ease); }
 a:hover .arrow { transform: translateX(4px); }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 40px 0; }
-@media (max-width: 720px) { .when, .arrow { display: none; } }
+@media (max-width: 720px) { a .when, .arrow { display: none; } }
 </style>

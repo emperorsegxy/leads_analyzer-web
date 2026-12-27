@@ -11,6 +11,13 @@ const painName = (id?: string | null) => props.pains?.find(p => p.id === id)?.na
 const treats = (service: ServiceMatch) => service.painId !== props.result.painId && painName(service.painId)
 /** The service someone is about to lead with. */
 const picked = ref<string | null>(null)
+/** Each button replaces the other, so the keyboard's place moves with them. */
+const cancelled = ref<string | null>(null)
+const vFocus = { mounted: (el: HTMLElement, { value }: { value?: boolean }) => { if (value !== false) el.focus({ preventScroll: true }) } }
+function cancel(name: string) {
+  cancelled.value = name
+  picked.value = null
+}
 </script>
 
 <template>
@@ -31,9 +38,9 @@ const picked = ref<string | null>(null)
           <Transition v-if="canChoose" name="swap" mode="out-in">
             <div v-if="picked === service.name" class="ask" role="group" :aria-label="`Lead with ${service.name}`">
               <p class="small">Writes a new email around this service, using the research you have. Your current email is kept as an earlier draft.</p>
-              <div class="wrap-row"><button type="button" class="btn primary" :disabled="busy" @click="emit('choose', service.name)">Write the email</button><button type="button" class="btn quiet" :disabled="busy" @click="picked = null">Cancel</button></div>
+              <div class="wrap-row"><button v-focus type="button" class="btn primary" :disabled="busy" @click="emit('choose', service.name)">Write the email</button><button type="button" class="btn quiet" :disabled="busy" @click="cancel(service.name)">Cancel</button></div>
             </div>
-            <button v-else type="button" class="btn" :aria-label="`Lead with ${service.name}`" @click="picked = service.name">Lead with this</button>
+            <button v-else v-focus="cancelled === service.name" type="button" class="btn" :aria-label="`Lead with this: ${service.name}`" @click="picked = service.name">Lead with this</button>
           </Transition>
         </template>
       </article>

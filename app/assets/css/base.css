@@ -12,7 +12,7 @@ h1 { font-size: 32px; }
 h2 { font-size: 18px; }
 b, strong { font-weight: 500; }
 a { color: var(--primary); text-decoration: none; }
-button, input { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 9px; font-weight: 500; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }

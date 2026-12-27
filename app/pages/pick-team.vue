@@ -34,7 +34,7 @@ async function pick(id: string) {
 <style scoped>
 main { text-align: center; }
 h1 { margin: 20px 0 6px; }
-.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; max-width: 760px; margin: 34px auto 0; }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px; max-width: 760px; margin: 34px auto 0; }
 .card { display: grid; justify-items: center; gap: 16px; padding: 30px 22px; border: 0; cursor: pointer; }
 .card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--primary), var(--shadow-lift); }
 .name { display: block; font-size: 18px; }

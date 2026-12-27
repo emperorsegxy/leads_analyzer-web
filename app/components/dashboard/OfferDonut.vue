@@ -15,7 +15,7 @@ const slices = computed(() => {
     return slice
   })
 })
-const centre = computed(() => active.value === null ? { count: total.value, label: 'leads matched' } : { count: slices.value[active.value]!.count, label: `of ${total.value} leads` })
+const centre = computed(() => active.value === null ? { count: total.value, label: 'matched' } : { count: slices.value[active.value]!.count, label: `of ${total.value} leads` })
 </script>
 
 <template>
