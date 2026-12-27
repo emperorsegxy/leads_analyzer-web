@@ -30,6 +30,8 @@ export const icons = {
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8',
   plus: 'M12 5v14M5 12h14',
   tick: 'M5 12.5l4.5 4.5L19 7',
+  good: 'M7 11l4-7a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1 6a2 2 0 0 1-2 1.7H7zM7 11H4v9h3',
+  bad: 'M7 13l4 7a2 2 0 0 0 2-2v-4h5.5a2 2 0 0 0 2-2.3l-1-6a2 2 0 0 0-2-1.7H7zM7 13H4V4h3',
   next: 'M9 5l7 7l-7 7',
   back: 'M15 5l-7 7l7 7',
   cross: 'M6 6l12 12M18 6L6 18',
