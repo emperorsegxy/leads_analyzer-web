@@ -33,7 +33,11 @@ describe('a run', () => {
       expect(await backend.review(id, member())).toBeNull()
       now += STEP_MS
     }
-    expect((await backend.run(id))!.state).toBe('finished')
+    const run = (await backend.run(id))!
+    expect(run.state).toBe('finished')
+    // The score shown belongs to the pain that leads.
+    const { items, leadPainId } = run.results.rank!
+    expect(run.steps[3]!.result).toBe(`Lead pain ${items.find(i => i.painId === leadPainId)!.priority}`)
     expect(await backend.review(id, member())).toMatchObject({ checks: 'passed', to: { email: 'ada@acme.example.com' } })
   })
   it('stops after scoring when the lead is under the pass mark, and can run again', async () => {

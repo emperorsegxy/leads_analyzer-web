@@ -6,15 +6,17 @@ const props = defineProps<{ result: StepResults['check'] }>()
 const options = computed(() => props.result.drafts.map(d => ({ value: String(d.number), name: `Draft ${d.number}` })))
 const chosen = ref<string | null>(options.value.at(-1)?.value ?? null)
 const checks = computed(() => props.result.drafts.find(d => String(d.number) === chosen.value)?.checks ?? [])
-const missed = computed(() => checks.value.filter(c => !c.passed).length)
+const missed = computed(() => checks.value.filter(c => !c.passed && !c.note).length)
+const passed = computed(() => checks.value.filter(c => c.passed).length)
 </script>
 
 <template>
   <div>
-    <div class="top"><ChoicePills v-if="options.length > 1" v-model="chosen" label="Draft" :options="options" class="pick" /><span class="muted" role="status">{{ missed ? `Missed ${missed} of ${checks.length}` : `Passed all ${checks.length}` }}</span></div>
+    <div class="top"><ChoicePills v-if="options.length > 1" v-model="chosen" label="Draft" :options="options" class="pick" /><span class="muted" role="status">{{ missed ? `Missed ${missed} of ${checks.length}` : passed < checks.length ? `Passed ${passed} of ${checks.length}` : `Passed all ${checks.length}` }}</span></div>
     <div class="checks">
-      <article v-for="(check, i) in checks" :key="check.id" :class="{ missed: !check.passed }">
-        <RingMeter :value="check.score" :max="10" :color="check.passed ? COLORS[(i * 3) % COLORS.length] : 'coral'" :size="62" /><b>{{ check.name }}</b><span class="small muted">{{ check.question }}</span><BaseChip :color="check.passed ? 'green' : 'coral'">{{ check.passed ? 'Passed' : 'Missed' }}</BaseChip>
+      <article v-for="(check, i) in checks" :key="check.id" :class="{ missed: !check.passed && !check.note, open: check.note }">
+        <span v-if="check.note" class="none" aria-hidden="true"><AppIcon name="clock" :size="26" /></span>
+        <RingMeter v-else :value="check.score" :max="10" :color="check.passed ? COLORS[(i * 3) % COLORS.length] : 'coral'" :size="62" /><b>{{ check.name }}</b><span class="small muted">{{ check.note ?? check.question }}</span><BaseChip :color="check.passed ? 'green' : check.note ? 'amber' : 'coral'">{{ check.passed ? 'Passed' : check.note ? 'Left out' : 'Missed' }}</BaseChip>
       </article>
     </div>
   </div>
@@ -28,4 +30,6 @@ article { display: grid; justify-items: center; align-content: start; padding: 1
 article b { margin-top: 10px; }
 article :deep(.chip) { margin-top: 8px; }
 .missed { border-color: transparent; background: #fff1f1; }
+.open { border-color: transparent; background: var(--amber-tint); }
+.none { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: #fff; color: var(--amber); }
 </style>

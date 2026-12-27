@@ -30,7 +30,7 @@ function cancel(name: string) {
     <div v-if="result.note" class="why"><IconTile icon="rank" color="amber" class="white" /><div><b>Why this one</b><p>{{ result.note }}</p></div></div>
     <div class="options">
       <article v-for="(service, i) in all" :key="service.name" :class="{ picked: picked === service.name }">
-        <div class="row"><RingMeter :value="service.fit" :max="10" :color="colors[i % colors.length]" :size="54" :width="4.4" /><span class="grow"><b>{{ service.name }}</b><span class="small muted">Fit {{ service.fit }}, impact {{ service.impact }}</span></span></div>
+        <div class="row"><RingMeter :value="service.fit" :max="10" :color="colors[i % colors.length]" :size="54" :width="4.4" /><span class="grow"><b>{{ service.name }}</b><span class="small muted">Suits them {{ service.fit }}, impact {{ service.impact }}</span></span></div>
         <p v-if="!i"><BaseChip color="green">Leads the email</BaseChip></p>
         <template v-else>
           <p class="small muted">{{ service.why }}</p>

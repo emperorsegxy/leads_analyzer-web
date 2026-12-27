@@ -25,11 +25,13 @@ export function progressOf(lead: LeadRecord, now: number): Progress {
   }
 }
 
+const leading = (r: StepResults['rank']) => r.items.find(i => i.painId === r.leadPainId)?.priority ?? 0
+
 const RESULT: { [K in StepId]: (r: StepResults[K]) => { result: string, finding: string } } = {
   research: r => ({ result: `${r.signals.length} signals`, finding: r.headline }),
   qualify: r => ({ result: `${r.total} of 100`, finding: `Scored ${r.total} of 100` }),
   pains: r => ({ result: `${r.items.length} found`, finding: `${r.items.length} pains, ${r.items.filter(p => p.evidence === 'observed').length} seen in a source` }),
-  rank: r => ({ result: `Top score ${r.items[0]!.priority}`, finding: `Top priority scored ${r.items[0]!.priority}` }),
+  rank: r => ({ result: `Lead pain ${leading(r)}`, finding: `The pain to lead with scored ${leading(r)}` }),
   match: r => ({ result: r.best.name, finding: `Offer ${r.best.name}` }),
   write: r => ({ result: `${r.drafts.length} drafts`, finding: `Draft ${r.drafts.find(d => d.kept)?.number} kept` }),
   check: (r) => {

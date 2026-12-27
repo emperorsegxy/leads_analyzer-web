@@ -32,12 +32,12 @@ const places = computed(() => {
 <template>
   <div>
     <div class="map">
-      <i class="sweet" /><span class="corner small lead">Best to lead with</span><span class="corner small fits">Fits your services</span><span class="corner small hurts">Hurts more</span>
+      <i class="sweet" /><span class="corner small lead">Best to lead with</span><span class="corner small fits">We can help more</span><span class="corner small hurts">Hurts more</span>
       <div ref="plot" class="plot"><button v-for="(bubble, i) in bubbles" :key="bubble.painId" type="button" class="bubble" :class="{ big: bubble.lead }" :data-color="bubble.look.color" :aria-label="`${bubble.rank}. ${bubble.name}`" :aria-pressed="current?.painId === bubble.painId" :style="{ ...places[i], animationDelay: `${i * 0.08}s` }" @click="chosen = bubble.painId">{{ bubble.rank }}</button></div>
     </div>
     <div v-if="current" class="pick" role="status">
       <IconTile :icon="current.look.icon" :color="current.look.color" />
-      <div class="grow"><b>{{ current.name }}</b><p class="muted">{{ current.services.length ? `Matches ${current.services.join(', ')}.` : 'Nothing in the catalogue fits, so the email leaves it out.' }}</p><div class="bars small"><span>Hurts {{ current.impact }}<MeterBar :value="current.impact" color="coral" /></span><span>Fits {{ current.fit }}<MeterBar :value="current.fit" color="green" /></span><span v-if="current.urgency">Urgency {{ current.urgency }}<MeterBar :value="current.urgency" color="amber" /></span></div></div>
+      <div class="grow"><b>{{ current.name }}</b><p class="muted">{{ current.services.length ? `Matches ${current.services.join(', ')}.` : 'Nothing in the catalogue fits, so the email leaves it out.' }}</p><div class="bars small"><span>Hurts {{ current.impact }}<MeterBar :value="current.impact" color="coral" /></span><span>We can help {{ current.fit }}<MeterBar :value="current.fit" color="green" /></span><span v-if="current.urgency">Urgency {{ current.urgency }}<MeterBar :value="current.urgency" color="amber" /></span></div></div>
     </div>
     <div v-if="result.note" class="why"><AppIcon name="rank" :size="19" /><p><b>Why this one leads.</b> {{ result.note }}</p></div>
   </div>
