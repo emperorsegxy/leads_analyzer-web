@@ -69,7 +69,7 @@ Line ids must change when the wording does, so an edit made on old wording can b
 
 | In `Run.results` | Engine model | Notes |
 | --- | --- | --- |
-| `research` | Research report and `RecentSignals` | Both are text, so signals are split into date, text and source. `date` can be just a month, like `2026-12` |
+| `research` | Research report and `RecentSignals` | Both are text, so signals are split into date, text and source. `date` can be just a month, like `2026-12`. A rerun may also include `recheck`: earlier news that was opened again, with `kept` and `gone` |
 | `qualify` | `LeadScore` | Use the total the flow recomputes, not the model's own |
 | `pains` | `BuyerPainProfile` | Operational and strategic pains in one list |
 | `rank` | `PainPriorityMap` | `impact` is `buyer_impact_score`, `fit` is `service_opportunity_score` |
