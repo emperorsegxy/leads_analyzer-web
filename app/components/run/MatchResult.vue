@@ -28,9 +28,10 @@ function cancel(name: string) {
       <div class="side fix"><IconTile icon="match" color="green" class="white" /><b>{{ result.best.name }}</b><p>{{ result.best.why }}</p></div>
     </div>
     <div v-if="result.note" class="why"><IconTile icon="rank" color="amber" class="white" /><div><b>Why this one</b><p>{{ result.note }}</p></div></div>
+    <p v-if="result.fixes" class="scores small muted">Two different questions: our best service scored {{ result.fixes }} of 10 for fixing this pain. The scores below say how well each one suits the company.</p>
     <div class="options">
       <article v-for="(service, i) in all" :key="service.name" :class="{ picked: picked === service.name }">
-        <div class="row"><RingMeter :value="service.fit" :max="10" :color="colors[i % colors.length]" :size="54" :width="4.4" /><span class="grow"><b>{{ service.name }}</b><span class="small muted">Suits them {{ service.fit }}, impact {{ service.impact }}</span></span></div>
+        <div class="row"><RingMeter :value="service.fit" :max="10" :color="colors[i % colors.length]" :size="54" :width="4.4" /><span class="grow"><b>{{ service.name }}</b><span class="small muted">Suits the company {{ service.fit }}, impact {{ service.impact }}</span></span></div>
         <p v-if="!i"><BaseChip color="green">Leads the email</BaseChip></p>
         <template v-else>
           <p class="small muted">{{ service.why }}</p>
@@ -61,6 +62,7 @@ function cancel(name: string) {
 .why { display: flex; gap: 16px; margin-top: 14px; padding: 18px 22px; border-radius: 20px; background: var(--amber-tint); animation: rise .6s .3s var(--ease) backwards; }
 .why .tile { flex: none; }
 .why p { margin-top: 3px; color: var(--ink-soft); }
+.scores { margin-top: 14px; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 14px; }
 article { display: flex; flex-direction: column; padding: 18px; border: 1px solid #e6ebf5; border-radius: 18px; transition: border-color .3s, box-shadow .4s; }
 article.picked { border-color: var(--primary); box-shadow: 0 10px 28px rgb(37 99 235 / 12%); }

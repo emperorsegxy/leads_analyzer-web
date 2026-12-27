@@ -116,6 +116,8 @@ export interface Lead {
   companyKey: string
   /** How many times the agents have run for this lead. */
   runs: number
+  /** None of our services fixes their main problem well. */
+  weak?: boolean
 }
 
 export interface WaitingItem {
@@ -226,7 +228,7 @@ export interface StepResults {
   /** `note` says why this pain leads, when the priorities alone don't. */
   rank: { leadPainId: string, items: RankedPain[], note?: string | null }
   /** `note` says why this service was picked, when another scored higher or a person chose it. */
-  match: { painId: string, best: ServiceMatch, others: ServiceMatch[], avoided: string[], avoidedWhy: string, note?: string | null }
+  match: { painId: string, best: ServiceMatch, others: ServiceMatch[], avoided: string[], avoidedWhy: string, note?: string | null, /** How well our best service fixes the main problem, out of 10. */ fixes?: number | null }
   write: { drafts: Draft[] }
   check: { drafts: { number: number, checks: Check[] }[] }
 }
@@ -310,6 +312,8 @@ export interface Review {
   leftOutChecks?: string[]
   /** Research found no dated news, so the email gives no reason for writing now. */
   noDatedReason?: boolean
+  /** Said when none of our services fixes their main problem well. */
+  weak?: string | null
   /** While this is set the email can't be changed or sent. */
   job: EmailJob | null
   /** Why the last check or rewrite failed. */
