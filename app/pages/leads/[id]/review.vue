@@ -70,7 +70,7 @@ watch(job, (now, before) => {
   clearNuxtData(`run-${id}`)
   if (review.value.problem) return
   const what = before.kind === 'check' ? 'Your wording' : 'The new draft'
-  show(review.value.checks === 'passed' ? `${what} passed its checks` : `${what} missed ${review.value.failedChecks.join(', ')}`)
+  show(review.value.checks === 'passed' ? `${what}: ${checksPassed(review.value).toLowerCase()}` : `${what} missed ${review.value.failedChecks.join(', ')}`)
   if (before.kind === 'rewrite') note.value = ''
 })
 
@@ -133,7 +133,7 @@ onMounted(() => {
 
       <div class="cols">
         <article class="card letter" :class="{ leaving, working: job }">
-          <header><UserAvatar :name="review.to.name" color="pink" :size="46" /><div class="grow"><b>{{ review.subject }}</b><span class="small muted">{{ mailbox ? `From ${mailbox.email} to ` : 'To ' }}{{ review.to.name }}, {{ review.to.email }}</span></div><BaseChip :color="review.checks === 'passed' ? 'green' : review.checks === 'stale' ? 'amber' : 'coral'">{{ { passed: 'Passed its checks', stale: 'Needs checking', failed: `Missed ${review.failedChecks.join(', ')}` }[review.checks] }}</BaseChip></header>
+          <header><UserAvatar :name="review.to.name" color="pink" :size="46" /><div class="grow"><b>{{ review.subject }}</b><span class="small muted">{{ mailbox ? `From ${mailbox.email} to ` : 'To ' }}{{ review.to.name }}, {{ review.to.email }}</span></div><BaseChip :color="review.checks === 'passed' ? 'green' : review.checks === 'stale' ? 'amber' : 'coral'">{{ { passed: checksPassed(review), stale: 'Needs checking', failed: `Missed ${review.failedChecks.join(', ')}` }[review.checks] }}</BaseChip></header>
           <form v-if="mode === 'edit'" class="editing" @submit.prevent="save">
             <label class="label">Subject<input ref="subjectField" v-model="subject" class="field" maxlength="200" required></label>
             <div v-for="(l, i) in draft" :key="l.id" class="line" :class="{ removed: l.removed }">

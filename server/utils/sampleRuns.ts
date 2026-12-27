@@ -134,13 +134,15 @@ export function toReview(lead: LeadRecord, sender: Member, workspaceName: string
       ? { ...line, id }
       : { id, paragraph: line.paragraph, text: edited, trail: [{ kind: 'yours', text: lead.checks === 'passed' ? 'You rewrote this line, and it passed its checks.' : 'You rewrote this line. Check it again before it goes.' }] }
   })
+  const checks = lead.checks === 'stale' ? [] : results.check.drafts.at(-1)!.checks
   return {
     leadId: lead.id, company: lead.input.company,
     to: { name: lead.input.contactName, email: lead.input.contactEmail },
     subject: lead.subject ?? email.subject, greeting: `Hi ${lead.input.contactName.replace(/^dr\s+/i, '').split(' ')[0]},`,
     lines, signOff: [sender.name, workspaceName],
     confirmations: results.research.conflicts.map((c, i) => ({ id: `conflict-${i + 1}`, title: `${lead.input.contactName} is the right person`, detail: c.title })),
-    checks: lead.checks, failedChecks: lead.checks === 'stale' ? [] : results.check.drafts.at(-1)!.checks.filter(c => !c.passed).map(c => c.name),
+    checks: lead.checks, failedChecks: checks.filter(c => !c.passed && !c.note).map(c => c.name),
+    passedChecks: checks.filter(c => c.passed).length, totalChecks: checks.length, leftOutChecks: checks.filter(c => c.note).map(c => c.name),
     job: jobOf(lead, now), problem: null,
     sentAt: lead.sentAt, sample: true,
   }

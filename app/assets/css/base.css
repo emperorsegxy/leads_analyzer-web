@@ -41,7 +41,8 @@ legend { padding: 0; margin-bottom: 9px; font-weight: 500; }
 .btn.quiet { background: transparent; color: var(--ink-muted); }
 .btn.quiet:hover { background: var(--grey-tint); }
 .btn.danger { background: transparent; color: #b0202d; }
-.btn:disabled { background: var(--grey-tint); color: var(--ink-muted); box-shadow: none; cursor: not-allowed; transform: none; }
+/* The hover rules above are as strong, so a disabled button needs its own to stay readable. */
+.btn:disabled, .btn:disabled:hover { background: var(--grey-tint); color: var(--ink-muted); box-shadow: none; cursor: not-allowed; transform: none; }
 
 .field { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 13px; background: #fff; transition: border-color .2s, box-shadow .2s; }
 .field:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--blue-tint); outline: 0; }

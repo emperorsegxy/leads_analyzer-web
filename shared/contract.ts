@@ -220,7 +220,7 @@ export interface Draft { number: number, subject: string, opening: string, kept:
 export interface Check { id: string, name: string, question: string, score: number, passed: boolean, note?: string | null }
 
 export interface StepResults {
-  research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[], setAside?: SetAside[] }
+  research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[], setAside?: SetAside[], /** Searches or pages that didn't work, so something may be missing. */ problems?: string[] }
   qualify: { total: number, summary: string, criteria: { id: string, name: string, score: number, why: string }[] }
   pains: { items: Pain[] }
   /** `note` says why this pain leads, when the priorities alone don't. */
@@ -304,6 +304,10 @@ export interface Review {
   /** `stale` once someone edits the email; it has to be checked again before sending. */
   checks: 'passed' | 'failed' | 'stale'
   failedChecks: string[]
+  passedChecks?: number
+  totalChecks?: number
+  /** Checks nobody could judge, such as timing when research found no dated news. */
+  leftOutChecks?: string[]
   /** Research found no dated news, so the email gives no reason for writing now. */
   noDatedReason?: boolean
   /** While this is set the email can't be changed or sent. */
