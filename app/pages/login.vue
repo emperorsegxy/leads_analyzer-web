@@ -21,6 +21,7 @@ const errors: Record<SignInError, string> = {
   'provider-off': 'Your company has turned that option off. Pick another.',
   'not-verified': 'That account’s email isn’t verified yet. Verify it, then try again.',
   'failed': 'Sign-in didn’t finish. Try again.',
+  'not-locked': 'This site isn’t private yet. In Vercel, turn on protection for all deployments, then try again.',
 }
 const refused = computed(() => errors[route.query.error as SignInError])
 

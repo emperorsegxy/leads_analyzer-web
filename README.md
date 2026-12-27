@@ -35,13 +35,31 @@ npm run build
 
 Copy `.env.example` to `.env`, then set `NUXT_API_BASE` and `NUXT_API_TOKEN`.
 
-`leads-analyzer-api` only covers leads and runs so far. In development, set `NUXT_API_COVERS=leads` to use it for those and keep the sample people, teams and one-click sign-in. Without that setting, sample data switches off as soon as `NUXT_API_BASE` is set, and it's always off in production unless you turn it on.
+`leads-analyzer-api` only covers leads and runs so far. In development, set `NUXT_API_COVERS=leads` to use it for those and keep the sample people, teams and one-click sign-in. Without that setting, sample data switches off as soon as `NUXT_API_BASE` is set, and it's off in production unless you turn it on and the site is locked.
 
-While a run is going, the browser keeps one connection open and the server sends each change down it (server-sent events). Host this app somewhere that keeps long connections open, not on short-lived serverless functions.
+While a run is going, the browser keeps one connection open and the server sends each change down it (server-sent events). Connections end after four and a half minutes and the browser opens a new one, so it also works on Vercel.
 
 The browser only talks to this app's own `/api` routes. They check who is signed in and what their role allows, then call your layer. Your layer should accept calls only from this app.
 
 The full list of calls, how they map to the engine, and what the engine needs first are in [`docs/layer-api.md`](docs/layer-api.md).
+
+## Run it on Vercel
+
+`main` goes live by itself. The API is a separate project: see its README.
+
+Real sign-in needs your own Google, Microsoft or Okta app, and people and teams in the API. Until then the live site can use sample sign-in, which lets anyone in as an owner, so **the site must be locked first**: in Vercel, open Settings → Deployment Protection, turn on Vercel Authentication and choose **All Deployments**. Sample sign-in checks this each time and refuses if a stranger could open the page.
+
+Then set these for **Production**, and release again:
+
+| Name | Value |
+| --- | --- |
+| `NUXT_APP_SECRET` | `openssl rand -base64 32` |
+| `NUXT_API_BASE` | The API's address, such as `https://leads-analyzer-api.vercel.app` |
+| `NUXT_API_TOKEN` | The same value as the API's `API_TOKEN` |
+| `NUXT_API_COVERS` | `leads` |
+| `NUXT_PUBLIC_SAMPLE_MODE` | `true` |
+
+Changes to people and teams aren't kept there, because they're still samples. Leads and runs are real.
 
 ## Set up sign-in
 
