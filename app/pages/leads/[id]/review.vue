@@ -161,8 +161,6 @@ onMounted(() => {
           <div v-if="review.weak && mode === 'read'" class="notice amber"><IconTile icon="warning" color="amber" class="white" /><span class="grow"><b>This may be a weak lead</b><span>{{ review.weak }} You can still send it.</span></span></div>
           <Transition name="pop"><form v-if="mode === 'rewrite'" class="notice pink ask" @submit.prevent="rewrite"><label class="label" for="note">What should the writer change?</label><textarea id="note" ref="noteField" v-model="note" class="field" rows="2" maxlength="500" /><div class="wrap-row"><button v-for="idea in ideas" :key="idea" type="button" class="btn light" @click="note = idea">{{ idea }}</button><button class="btn primary last" :disabled="busy || !note.trim()">Write a new draft</button></div></form></Transition>
 
-          <JudgeChecks v-if="review.judged?.length && allowed('edit') && mode === 'read'" :key="review.draft ?? 0" :checks="review.judged" :busy="busy" @judge="judge" />
-
           <template v-if="allowed('send')">
             <div class="notice" :class="mailbox ? 'green' : 'blue'"><IconTile :icon="mailbox ? 'tick' : 'mail'" :color="mailbox ? 'green' : 'blue'" class="white" /><span class="grow"><b>{{ mailbox ? 'Sending from your mailbox' : 'Connect your mailbox to send' }}</b><span>{{ mailbox ? `${mailbox.email} is connected.` : `Emails go out from ${me?.member.email}. We can send, not read.` }}</span></span><template v-if="!mailbox"><button v-for="provider in mailProviders" :key="provider" type="button" class="btn primary" @click="connect(provider)">Connect{{ mailProviders.length > 1 ? ` ${providerLabels[provider].name}` : '' }}</button></template></div>
             <fieldset v-if="review.confirmations.length"><legend>Only you can confirm {{ review.confirmations.length === 1 ? 'this' : 'these' }}</legend><ConfirmCard v-for="item in review.confirmations" :key="item.id" :title="item.title" :detail="item.detail" :model-value="confirmed.includes(item.id)" @update:model-value="tick(item.id, $event)" /><NuxtLink v-if="!review.sentAt && allowed('research')" :to="`/leads/${id}?edit=1`" class="correct"><AppIcon name="write" :size="16" />Something’s wrong? Correct their details</NuxtLink></fieldset>
@@ -176,6 +174,7 @@ onMounted(() => {
               <span class="small muted" role="status">{{ allowed('send') ? blocker : 'Your role can’t send emails. Ask a reviewer to take a look.' }}</span>
             </template>
           </div>
+          <JudgeChecks v-if="review.judged?.length && allowed('edit') && mode === 'read'" :key="review.draft ?? 0" :checks="review.judged" :busy="busy" @judge="judge" />
         </div>
       </div>
       <SampleNote v-if="review.sample" />
