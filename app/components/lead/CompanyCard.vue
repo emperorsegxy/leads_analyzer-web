@@ -13,6 +13,7 @@ const owner = (one: Lead) => props.members.find(m => m.id === one.ownerId)
     <span><span class="display name">{{ lead.company }}</span><span class="muted">{{ lead.contact }}</span></span>
     <StepStrip :done="lead.stepsDone" :running="lead.status === 'running'" />
     <span class="top"><BaseChip :color="statusLabels[lead.status].color">{{ statusLabels[lead.status].name }}</BaseChip><span class="note muted small">{{ lead.note }}<UserAvatar v-if="owner(lead)" :name="owner(lead)!.name" :color="owner(lead)!.color" :size="28" /></span></span>
+    <span v-if="lead.weak"><BaseChip color="amber">May be a weak lead</BaseChip></span>
     <span v-if="lead.runs > 1" class="runs small muted"><AppIcon name="clock" :size="15" />{{ plural(lead.runs, 'run') }}</span>
   </NuxtLink>
   <section v-else class="card lead">
@@ -20,7 +21,7 @@ const owner = (one: Lead) => props.members.find(m => m.id === one.ownerId)
     <h2 class="name">{{ lead.company }}</h2>
     <ul>
       <li v-for="one in leads" :key="one.id">
-        <NuxtLink :to="`/leads/${one.id}`"><ScoreRing :score="one.score" /><span class="grow"><b>{{ one.contact }}</b><span class="muted small">{{ one.note }}</span></span><BaseChip :color="statusLabels[one.status].color">{{ statusLabels[one.status].name }}</BaseChip></NuxtLink>
+        <NuxtLink :to="`/leads/${one.id}`"><ScoreRing :score="one.score" /><span class="grow"><b>{{ one.contact }}</b><span class="muted small">{{ one.note }}{{ one.weak ? '. May be a weak lead' : '' }}</span></span><BaseChip :color="statusLabels[one.status].color">{{ statusLabels[one.status].name }}</BaseChip></NuxtLink>
       </li>
     </ul>
   </section>
