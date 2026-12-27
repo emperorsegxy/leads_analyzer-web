@@ -83,7 +83,7 @@ export function useBackend(): Backend {
   return { ...sample, dashboard, leads, sameCompany, startLead, run, watchRun, rerun, history, earlierRun, correctAddress, review, saveEmail, checkEmail, rewriteEmail, leadWithService, watchReview, sendEmail }
 }
 
-/** True for sample data, and while the API only covers leads. Never in production. */
+/** True for sample data, and while the API only covers leads. A live site needs it turned on, and must be locked: see `lockedSite.ts`. */
 export function usesSamplePeople(): boolean {
   const { apiBase, apiCovers, public: { sampleMode } } = useRuntimeConfig()
   return sampleMode && (!apiBase || apiCovers === 'leads')

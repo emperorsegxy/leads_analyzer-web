@@ -86,7 +86,7 @@ export const signInSettingsSchema = z.object({
 })
 export type SignInSettings = z.infer<typeof signInSettingsSchema>
 
-export type SignInError = 'not-invited' | 'wrong-domain' | 'provider-off' | 'not-verified' | 'failed'
+export type SignInError = 'not-invited' | 'wrong-domain' | 'provider-off' | 'not-verified' | 'failed' | 'not-locked'
 
 // ── Mailbox ──────────────────────────────────────────────────────────
 

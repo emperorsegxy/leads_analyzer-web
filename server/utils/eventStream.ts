@@ -1,7 +1,7 @@
 /** Proxies close connections that go quiet, so a comment goes out this often. */
 const PING_MS = 20_000
-/** The browser reconnects by itself, and each new connection checks the person's access again. */
-const LONGEST_MS = 5 * 60_000
+/** Vercel cuts requests off at five minutes, so this ends a little earlier. The browser reconnects by itself, and each new connection checks the person's access again. */
+const LONGEST_MS = 4.5 * 60_000
 
 /** Sends each item to the browser as a server-sent event. `stop` ends the source when the person leaves. */
 export async function eventStream<T>(source: AsyncIterable<T>, stop: AbortController): Promise<Response> {
