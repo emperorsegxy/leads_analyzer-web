@@ -8,7 +8,7 @@ defineEmits<{ open: [run: RunSummary] }>()
 
 const contacts = computed(() => new Set(props.runs.map(r => r.contact)).size)
 const colors = { queued: 'blue', running: 'blue', finished: 'green', stopped: 'amber', failed: 'coral' } as const
-const said = (run: RunSummary) => ({ queued: 'Waiting for its turn', running: 'Running now', stopped: `Scored ${run.score}, under ${run.passMark}`, failed: 'Didn’t finish', finished: run.offer ?? 'Finished' })[run.state]
+const said = (run: RunSummary) => ({ queued: 'Not started yet', running: 'Running now', stopped: `Scored ${run.score}, under ${run.passMark}`, failed: 'Didn’t finish', finished: run.offer ?? 'Finished' })[run.state]
 const from = (run: RunSummary) => run.start === 'research' ? 'From the start' : `From ${STEPS.find(s => s.id === run.start)!.name}`
 </script>
 

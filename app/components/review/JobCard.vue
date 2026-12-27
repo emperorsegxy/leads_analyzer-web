@@ -7,7 +7,7 @@ const props = defineProps<{ job: EmailJob, seconds: number }>()
 const color = computed(() => STEPS.find(s => s.id === props.job.step)!.color)
 const copy = computed(() => {
   const { kind, state, step, draft } = props.job
-  if (state === 'queued') return { title: 'Waiting for its turn', note: 'It starts by itself when another run finishes.' }
+  if (state === 'queued') return props.job.inLine ? { title: 'Waiting for its turn', note: 'It starts by itself when another run finishes.' } : { title: 'Starting the agents', note: 'This usually takes about half a minute.' }
   if (kind === 'check') return { title: 'Checking your wording', note: 'Nine checks on exactly what you wrote. Nothing gets reworded.' }
   if (step === 'write' && kind === 'service') return { title: draft > 1 ? `Trying again, draft ${draft}` : 'Writing a new email', note: 'It leads with the service you picked and uses the research you already have.' }
   if (step === 'write') return { title: draft > 1 ? `Trying again, draft ${draft}` : 'Writing a new draft', note: 'It follows your note and uses the research you already have.' }

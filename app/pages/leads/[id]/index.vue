@@ -42,29 +42,31 @@ const results = computed(() => run.value!.results)
 const status = computed(() => {
   if (!run.value) return ''
   const time = clock(past.value ? past.value.seconds : seconds.value)
-  return { queued: 'Waiting for its turn', running: `${time} in`, stopped: `Stopped after scoring, ${time}`, finished: `Finished in ${time}`, failed: 'Something went wrong' }[run.value.state]
+  return { queued: run.value.inLine ? 'Waiting for its turn' : 'Starting', running: `${time} in`, stopped: `Stopped after scoring, ${time}`, finished: `Finished in ${time}`, failed: 'Something went wrong' }[run.value.state]
 })
 /** For a step that has nothing to show. */
 const idle = computed(() => {
   const name = STEPS[index.value]!.name
   if (run.value!.state === 'stopped') return { title: `${name} wasn’t needed`, note: 'The run stopped after scoring.', back: 'See the score' }
   if (run.value!.state === 'failed') return { title: `${name} didn’t finish`, note: 'The run ended before this step was done.', back: null }
-  if (!index.value) return { title: 'This lead is next in line', note: 'It starts by itself when another run finishes.', back: null }
+  if (!index.value) return run.value!.inLine ? { title: 'This lead is next in line', note: 'It starts by itself when another run finishes.', back: null } : { title: 'Starting the agents', note: 'This usually takes about half a minute.', back: null }
   return { title: `${name} hasn’t started`, note: `It begins when ${STEPS[index.value - 1]!.name} is finished.`, back: 'Go to the live step' }
 })
 const head = computed<{ title: string, note?: string }>(() => {
   const r = results.value
   const gap = (r.qualify?.total ?? 0) - run.value!.passMark
   const kept = r.write?.drafts.find(d => d.kept)?.number
-  const missed = r.check?.drafts.at(-1)?.checks.filter(c => !c.passed).length ?? 0
+  const checks = r.check?.drafts.at(-1)?.checks ?? []
+  const missed = checks.filter(c => !c.passed && !c.note).length
+  const passed = checks.filter(c => c.passed).length
   return {
     research: { title: r.research?.headline ?? '', note: 'Tap a bubble to see what happened and where we found it.' },
     qualify: { title: gap >= 0 ? `Qualified, ${plural(gap, 'point')} over your pass mark` : `Not a fit, ${plural(-gap, 'point')} under your pass mark`, note: 'The dark line marks your pass mark. Pick a row to see why it scored that way.' },
     pains: { title: `${plural(r.pains?.items.length ?? 0, 'thing')} probably hurting them`, note: '“Seen” comes straight from a source. “Inferred” was worked out by the agents, so the email treats it as a possibility.' },
     rank: { title: 'Lead with the one that hurts and that you can fix', note: 'Bubbles are numbered by priority. Tap one to compare.' },
-    match: { title: `The email leads with ${r.match?.best.name}`, note: 'Picked from the 3GS catalogue for this pain.' },
+    match: { title: `The email leads with ${r.match?.best.name}`, note: 'Picked from the 3GS catalogue for this pain. “Suits them” is about the company, so it can differ from how well a service fixes the pain.' },
     write: { title: `Draft ${kept} was kept`, note: 'Every draft is marked up before it’s checked.' },
-    check: { title: missed ? `The last draft missed ${plural(missed, 'check')}` : 'The last draft passed every check', note: 'Each check is scored out of 10.' },
+    check: { title: missed ? `The last draft missed ${plural(missed, 'check')}` : passed < checks.length ? `The last draft passed ${passed} of ${checks.length} checks` : 'The last draft passed every check', note: !missed && passed < checks.length ? 'Research found no dated reason to write now, so the email doesn’t claim one.' : 'Each check is scored out of 10.' },
   }[chosen.value]
 })
 

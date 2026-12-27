@@ -216,7 +216,8 @@ export interface RankedPain { painId: string, impact: number, fit: number, prior
 /** `painId` is the pain it treats, when that's known. */
 export interface ServiceMatch { name: string, fit: number, impact: number, why: string, painId?: string | null }
 export interface Draft { number: number, subject: string, opening: string, kept: boolean, note: string }
-export interface Check { id: string, name: string, question: string, score: number, passed: boolean }
+/** `note` says why a check couldn't be judged. It isn't a miss, so the email can still go. */
+export interface Check { id: string, name: string, question: string, score: number, passed: boolean, note?: string | null }
 
 export interface StepResults {
   research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[], setAside?: SetAside[] }
@@ -250,8 +251,10 @@ export interface Run {
   lead: Lead
   details: LeadDetails
   contact: { name: string, title: string, email: string }
-  /** `queued` means other runs are using every worker. */
+  /** `queued` means it's starting, unless `inLine` is set. */
   state: 'queued' | 'running' | 'stopped' | 'finished' | 'failed'
+  /** Other runs are using every worker, so it waits for one to finish. */
+  inLine?: boolean
   /** Why it failed, in words a person can act on. */
   problem: string | null
   passMark: number
@@ -279,8 +282,9 @@ export interface EmailLine {
 export interface EmailJob {
   /** `service` is a new email around another service from the shortlist. */
   kind: 'check' | 'rewrite' | 'service'
-  /** `queued` means other work is using every worker. */
+  /** `queued` means it's starting, unless `inLine` is set. */
   state: 'queued' | 'running'
+  inLine?: boolean
   step: 'write' | 'check'
   /** Which new draft it's on, from 1. */
   draft: number
@@ -300,6 +304,8 @@ export interface Review {
   /** `stale` once someone edits the email; it has to be checked again before sending. */
   checks: 'passed' | 'failed' | 'stale'
   failedChecks: string[]
+  /** Research found no dated news, so the email gives no reason for writing now. */
+  noDatedReason?: boolean
   /** While this is set the email can't be changed or sent. */
   job: EmailJob | null
   /** Why the last check or rewrite failed. */
