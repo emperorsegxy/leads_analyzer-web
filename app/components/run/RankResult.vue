@@ -14,13 +14,26 @@ const left = computed(() => {
   const low = Math.min(...impacts) - 0.6, high = Math.max(...impacts) + 0.6
   return (impact: number) => (impact - low) / (high - low) * 100
 })
+/** Close scores would sit on top of each other, most of all on a phone. */
+const plot = useTemplateRef<HTMLElement>('plot')
+const room = ref({ width: 600, height: 252 })
+let watching: ResizeObserver | undefined
+onMounted(() => {
+  watching = new ResizeObserver(([entry]) => (room.value = { width: entry!.contentRect.width, height: entry!.contentRect.height }))
+  watching.observe(plot.value!)
+})
+onBeforeUnmount(() => watching?.disconnect())
+const places = computed(() => {
+  const { width, height } = room.value
+  return spread(bubbles.value.map(b => ({ x: left.value(b.impact) / 100 * width, y: b.fit / 10 * height, size: b.lead ? 60 : 44 })), width, height).map(s => ({ left: `${s.x / width * 100}%`, bottom: `${s.y / height * 100}%` }))
+})
 </script>
 
 <template>
   <div>
     <div class="map">
       <i class="sweet" /><span class="corner small lead">Best to lead with</span><span class="corner small fits">Fits your services</span><span class="corner small hurts">Hurts more</span>
-      <div class="plot"><button v-for="(bubble, i) in bubbles" :key="bubble.painId" type="button" class="bubble" :class="{ big: bubble.lead }" :data-color="bubble.look.color" :aria-label="`${bubble.rank}. ${bubble.name}`" :aria-pressed="current?.painId === bubble.painId" :style="{ left: `${left(bubble.impact)}%`, bottom: `${bubble.fit * 10}%`, animationDelay: `${i * 0.08}s` }" @click="chosen = bubble.painId">{{ bubble.rank }}</button></div>
+      <div ref="plot" class="plot"><button v-for="(bubble, i) in bubbles" :key="bubble.painId" type="button" class="bubble" :class="{ big: bubble.lead }" :data-color="bubble.look.color" :aria-label="`${bubble.rank}. ${bubble.name}`" :aria-pressed="current?.painId === bubble.painId" :style="{ ...places[i], animationDelay: `${i * 0.08}s` }" @click="chosen = bubble.painId">{{ bubble.rank }}</button></div>
     </div>
     <div v-if="current" class="pick" role="status">
       <IconTile :icon="current.look.icon" :color="current.look.color" />

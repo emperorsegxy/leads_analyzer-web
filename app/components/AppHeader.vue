@@ -65,20 +65,23 @@ async function signOut() {
 </template>
 
 <style scoped>
-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 0; }
+header { display: flex; white-space: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 0; }
 nav { display: flex; align-items: center; gap: 4px; }
 .primary { margin: 0 6px; }
 .tab.router-link-exact-active { background: var(--blue-tint); color: var(--primary-deep); }
 .account { position: relative; }
 .me { display: block; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform .3s var(--spring); }
 .me:hover { transform: scale(1.06); }
-.menu { position: absolute; top: 54px; right: 0; z-index: 20; width: 270px; padding: 10px; border-radius: 20px; background: #fff; box-shadow: 0 4px 10px rgb(16 27 59 / 5%), 0 26px 60px rgb(37 58 120 / 20%); transform-origin: top right; }
+.menu { position: absolute; white-space: normal; top: 54px; right: 0; z-index: 20; width: 270px; padding: 10px; border-radius: 20px; background: #fff; box-shadow: 0 4px 10px rgb(16 27 59 / 5%), 0 26px 60px rgb(37 58 120 / 20%); transform-origin: top right; }
 .who { display: grid; padding: 8px 10px 12px; }
 .item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; transition: background .2s; }
 .item:hover { background: var(--ground); }
 .now { color: var(--green); }
 .out { color: #b0202d; }
 hr { margin: 8px 0; border: 0; border-top: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .tab { padding: 0 12px; }
+}
 @media (max-width: 720px) {
   nav .btn { padding: 0 13px; }
   nav .btn span, .home :deep(.display) { display: none; }

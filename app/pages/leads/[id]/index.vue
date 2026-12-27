@@ -62,7 +62,7 @@ const head = computed<{ title: string, note?: string }>(() => {
     qualify: { title: gap >= 0 ? `Qualified, ${plural(gap, 'point')} over your pass mark` : `Not a fit, ${plural(-gap, 'point')} under your pass mark`, note: 'The dark line marks your pass mark. Pick a row to see why it scored that way.' },
     pains: { title: `${plural(r.pains?.items.length ?? 0, 'thing')} probably hurting them`, note: '“Seen” comes straight from a source. “Inferred” was worked out by the agents, so the email treats it as a possibility.' },
     rank: { title: 'Lead with the one that hurts and that you can fix', note: 'Bubbles are numbered by priority. Tap one to compare.' },
-    match: { title: `The email leads with ${r.match?.best.name}`, note: 'Picked from the 3GS catalogue for the pain on the left.' },
+    match: { title: `The email leads with ${r.match?.best.name}`, note: 'Picked from the 3GS catalogue for this pain.' },
     write: { title: `Draft ${kept} was kept`, note: 'Every draft is marked up before it’s checked.' },
     check: { title: missed ? `The last draft missed ${plural(missed, 'check')}` : 'The last draft passed every check', note: 'Each check is scored out of 10.' },
   }[chosen.value]
@@ -119,7 +119,7 @@ const correctAddress = (email: string) => save(async () => {
         <div class="top">
           <div class="row"><UserAvatar :name="run.lead.company" color="blue" :size="52" class="square" /><div><h1>{{ run.lead.company }}</h1><p class="muted">{{ run.contact.name }}, {{ run.contact.title }}</p></div></div>
           <div class="actions">
-            <span class="muted" role="status">{{ status }}</span>
+            <span class="muted status" role="status">{{ status }}</span>
             <template v-if="canChange"><button type="button" class="btn" :aria-expanded="changing === 'details'" @click="toggle('details')"><AppIcon name="write" :size="17" />Edit details</button><button type="button" class="btn" :class="{ primary: run.state !== 'finished' }" :aria-expanded="changing === 'run'" @click="toggle('run')"><AppIcon name="retry" :size="17" />Run again</button></template>
             <span v-if="!past && run.state === 'finished'" class="celebrate"><ColourBurst /><NuxtLink :to="`/leads/${id}/review`" class="btn primary"><AppIcon name="mail" :size="19" />{{ run.lead.status === 'sent' ? 'See the email' : 'Review the email' }}</NuxtLink></span>
           </div>
@@ -181,6 +181,6 @@ h1 { font-size: 26px; }
 .swap-leave-active { transition: opacity .12s; }
 .swap-enter-from { opacity: 0; transform: translateY(10px); }
 .swap-leave-to { opacity: 0; }
-@media (max-width: 980px) { .cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 720px) { .band { padding: 20px 14px; } .panel { padding: 22px 18px; } }
+@media (max-width: 980px) { .cols { grid-template-columns: minmax(0, 1fr); } .status { flex-basis: 100%; } }
+@media (max-width: 720px) { .top, .actions, .celebrate .btn { width: 100%; } .actions .btn, .celebrate { flex: 1 1 auto; } .band { padding: 20px 14px; } .panel { padding: 22px 18px; } }
 </style>

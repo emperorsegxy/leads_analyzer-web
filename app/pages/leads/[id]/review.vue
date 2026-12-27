@@ -28,6 +28,17 @@ const busy = ref(false)
 const confirmed = ref<string[]>([])
 const tick = (item: string, on: boolean) => (confirmed.value = on ? [...confirmed.value, item] : confirmed.value.filter(c => c !== item))
 
+/** Moves the keyboard, and the screen, to what just opened. On a phone the editor is far above its button. */
+const subjectField = useTemplateRef<HTMLInputElement>('subjectField')
+const noteField = useTemplateRef<HTMLTextAreaElement>('noteField')
+const editButton = useTemplateRef<HTMLButtonElement>('editButton')
+watch(mode, async (now, before) => {
+  await nextTick()
+  if (now === 'edit') subjectField.value?.focus()
+  else if (now === 'rewrite') noteField.value?.focus()
+  else if (before === 'edit') editButton.value?.focus({ preventScroll: true })
+})
+
 async function run<T>(work: () => Promise<T>) {
   busy.value = true
   try { return await work() }
@@ -71,7 +82,8 @@ const blocker = computed(() => {
   const r = review.value
   if (!r) return ' '
   if (r.job) return 'Wait for the agents to finish.'
-  if (mode.value !== 'read') return 'Finish editing first.'
+  if (mode.value === 'edit') return 'Save or cancel your changes first.'
+  if (mode.value === 'rewrite') return 'Send your request to the writer first, or close it.'
   if (r.checks === 'stale') return 'Check the new wording first.'
   if (r.checks === 'failed') return 'Fix what failed, then check it again.'
   if (!mailbox.value) return 'Connect your mailbox first.'
@@ -123,7 +135,7 @@ onMounted(() => {
         <article class="card letter" :class="{ leaving, working: job }">
           <header><UserAvatar :name="review.to.name" color="pink" :size="46" /><div class="grow"><b>{{ review.subject }}</b><span class="small muted">{{ mailbox ? `From ${mailbox.email} to ` : 'To ' }}{{ review.to.name }}, {{ review.to.email }}</span></div><BaseChip :color="review.checks === 'passed' ? 'green' : review.checks === 'stale' ? 'amber' : 'coral'">{{ { passed: 'Passed its checks', stale: 'Needs checking', failed: `Missed ${review.failedChecks.join(', ')}` }[review.checks] }}</BaseChip></header>
           <form v-if="mode === 'edit'" class="editing" @submit.prevent="save">
-            <label class="label">Subject<input v-model="subject" class="field" maxlength="200" required></label>
+            <label class="label">Subject<input ref="subjectField" v-model="subject" class="field" maxlength="200" required></label>
             <div v-for="(l, i) in draft" :key="l.id" class="line" :class="{ removed: l.removed }">
               <textarea v-model="l.text" class="field" :rows="Math.ceil(l.text.length / 60) || 1" maxlength="1000" :aria-label="`Line ${i + 1}`" :disabled="l.removed" required />
               <button type="button" class="btn quiet" :aria-label="`${l.removed ? 'Put back' : 'Remove'} line ${i + 1}`" @click="l.removed = !l.removed"><AppIcon :name="l.removed ? 'retry' : 'cross'" :size="17" /></button>
@@ -142,7 +154,7 @@ onMounted(() => {
         <div v-else-if="!review.sentAt" class="below">
           <div v-if="review.problem && mode === 'read'" class="notice coral" role="alert"><IconTile icon="warning" color="coral" class="white" /><span class="grow">{{ review.problem }}</span></div>
           <div v-if="review.checks !== 'passed' && mode === 'read'" class="notice amber"><span>{{ review.checks === 'stale' ? 'You changed the wording, so the nine checks need another look.' : `It missed: ${review.failedChecks.join(', ')}. Edit it, or ask for a rewrite.` }}</span><button v-if="review.checks === 'stale' && allowed('edit')" type="button" class="btn" :disabled="busy" @click="check">Check again</button></div>
-          <Transition name="pop"><form v-if="mode === 'rewrite'" class="notice pink ask" @submit.prevent="rewrite"><label class="label" for="note">What should the writer change?</label><textarea id="note" v-model="note" class="field" rows="2" maxlength="500" /><div class="wrap-row"><button v-for="idea in ideas" :key="idea" type="button" class="btn light" @click="note = idea">{{ idea }}</button><button class="btn primary last" :disabled="busy || !note.trim()">Write a new draft</button></div></form></Transition>
+          <Transition name="pop"><form v-if="mode === 'rewrite'" class="notice pink ask" @submit.prevent="rewrite"><label class="label" for="note">What should the writer change?</label><textarea id="note" ref="noteField" v-model="note" class="field" rows="2" maxlength="500" /><div class="wrap-row"><button v-for="idea in ideas" :key="idea" type="button" class="btn light" @click="note = idea">{{ idea }}</button><button class="btn primary last" :disabled="busy || !note.trim()">Write a new draft</button></div></form></Transition>
 
           <template v-if="allowed('send')">
             <div class="notice" :class="mailbox ? 'green' : 'blue'"><IconTile :icon="mailbox ? 'tick' : 'mail'" :color="mailbox ? 'green' : 'blue'" class="white" /><span class="grow"><b>{{ mailbox ? 'Sending from your mailbox' : 'Connect your mailbox to send' }}</b><span>{{ mailbox ? `${mailbox.email} is connected.` : `Emails go out from ${me?.member.email}. We can send, not read.` }}</span></span><template v-if="!mailbox"><button v-for="provider in mailProviders" :key="provider" type="button" class="btn primary" @click="connect(provider)">Connect{{ mailProviders.length > 1 ? ` ${providerLabels[provider].name}` : '' }}</button></template></div>
@@ -153,7 +165,7 @@ onMounted(() => {
             <div v-if="left" class="row" role="status"><RingMeter :value="left" :max="5" :size="60"><span class="count">{{ left }}</span></RingMeter><span>Sending to {{ review.to.name }}</span><button type="button" class="btn" @click="undo">Undo</button></div>
             <template v-else>
               <button v-if="allowed('send')" type="button" class="btn primary send" :disabled="!!blocker || busy || leaving" @click="send"><AppIcon name="plane" />{{ leaving ? 'Sending' : 'Send email' }}</button>
-              <template v-if="allowed('edit') && mode !== 'edit'"><button type="button" class="btn" @click="edit">Edit</button><button type="button" class="btn" :aria-expanded="mode === 'rewrite'" @click="mode = mode === 'rewrite' ? 'read' : 'rewrite'">Ask for a rewrite</button></template>
+              <template v-if="allowed('edit') && mode !== 'edit'"><button ref="editButton" type="button" class="btn" @click="edit">Edit</button><button type="button" class="btn" :aria-expanded="mode === 'rewrite'" @click="mode = mode === 'rewrite' ? 'read' : 'rewrite'">Ask for a rewrite</button></template>
               <span class="small muted" role="status">{{ allowed('send') ? blocker : 'Your role can’t send emails. Ask a reviewer to take a look.' }}</span>
             </template>
           </div>
