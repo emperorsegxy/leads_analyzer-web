@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { Color, Fact, Signal, StepResults } from '#shared/contract'
+import type { Color, Fact, Signal, StepProgress, StepResults } from '#shared/contract'
 import type { IconName } from '~/utils/icons'
+import { readRecheck, recheckView } from '~/utils/recheck'
 
-const props = defineProps<{ result: StepResults['research'] }>()
+const props = defineProps<{ result: StepResults['research'], step?: StepProgress }>()
 const looks: Record<Signal['kind'], { icon: IconName, color: Color }> = { news: { icon: 'spark', color: 'violet' }, launch: { icon: 'home', color: 'green' }, hire: { icon: 'person', color: 'amber' }, post: { icon: 'horn', color: 'blue' } }
 const factIcons: Record<Fact['kind'], { icon: IconName, color: Color }> = { place: { icon: 'pin', color: 'coral' }, age: { icon: 'flag', color: 'violet' }, people: { icon: 'people', color: 'blue' }, money: { icon: 'coin', color: 'green' } }
 const factStates: Record<Fact['state'], { name: string, color: Color | 'grey' }> = { sourced: { name: 'Sourced', color: 'green' }, unverified: { name: 'Unverified', color: 'amber' }, disputed: { name: 'Disputed', color: 'amber' }, missing: { name: 'No source', color: 'grey' } }
@@ -33,6 +34,7 @@ const chart = computed(() => {
   return { months, points }
 })
 const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p.level)) * 54)
+const recheck = computed(() => recheckView(readRecheck({ result: props.result, step: props.step })))
 </script>
 
 <template>
@@ -43,6 +45,31 @@ const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p
     </div>
     <div v-if="current" class="detail" role="status" :data-color="looks[current.kind].color"><b>{{ when(current) }}</b><span>{{ current.text }}</span><a v-if="current.url" class="small" :href="current.url" target="_blank" rel="noopener noreferrer">{{ current.source }}</a><span v-else class="small soft">{{ current.source }}</span></div>
     <p v-else class="muted">No dated signals turned up, so the email won’t claim any recent news.</p>
+    <div v-if="recheck?.kept.length" class="recheck">
+      <IconTile icon="clock" color="blue" />
+      <span>
+        <b>Checked again from an earlier run</b>
+        <span class="soft">This news came from an earlier run and was checked again.</span>
+        <span v-for="item in recheck.kept" :key="item.url ?? item.claim" class="item">
+          <span>{{ item.claim }}</span>
+          <span class="small muted">{{ item.note }}. {{ item.when }}.</span>
+          <a v-if="item.url" class="small" :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.url }}</a>
+        </span>
+      </span>
+    </div>
+    <div v-if="recheck?.gone.length" class="recheck gone">
+      <IconTile icon="search" color="amber" />
+      <span>
+        <b>News from an earlier run that is gone</b>
+        <span class="soft">Each item was opened again. It is no longer used.</span>
+        <span v-for="item in recheck.gone" :key="item.url ?? item.claim" class="item">
+          <span>{{ item.claim }}</span>
+          <span class="small muted">{{ item.reason }}</span>
+          <span v-if="item.detail" class="small muted">{{ item.detail }}</span>
+          <a v-if="item.url" class="small" :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.url }}</a>
+        </span>
+      </span>
+    </div>
     <div v-if="result.problems?.length" class="conflict"><IconTile icon="search" color="amber" /><span><b>Part of the research didn’t work</b><span v-for="problem in result.problems" :key="problem">{{ problem }}</span><span class="small muted">Run again from Research to try it once more.</span></span></div>
     <div v-for="conflict in result.conflicts" :key="conflict.title" class="conflict"><IconTile icon="warning" color="amber" /><span><b>{{ conflict.title }}</b><span>{{ conflict.detail }}</span></span></div>
     <details v-if="result.setAside?.length" class="aside">
@@ -66,6 +93,11 @@ const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p
 .soft { color: var(--ink-soft); }
 .conflict { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; background: #fff8e8; }
 .conflict b, .conflict b ~ span { display: block; }
+.recheck { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-radius: 16px; background: var(--blue-tint); }
+.recheck.gone { background: #fff8e8; }
+.recheck b, .recheck .soft, .recheck .item, .recheck .item > span { display: block; }
+.recheck .item { margin-top: 10px; }
+.recheck a { word-break: break-all; }
 .aside { border: 1px solid #e6ebf5; border-radius: 16px; padding: 16px 18px; }
 .aside summary { display: flex; align-items: center; gap: 14px; cursor: pointer; list-style: none; }
 .aside summary::-webkit-details-marker { display: none; }
