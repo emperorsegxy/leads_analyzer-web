@@ -119,6 +119,17 @@ describe('the email', () => {
     await mailbox()
     await expect(backend.sendEmail('marlow', [], member())).rejects.toThrow('checks')
   })
+  it('keeps what each person says about a check, and changes nothing else', async () => {
+    const before = (await backend.review('marlow', member()))!
+    const say = (agrees: boolean | null, reason = '', draft = before.draft!) => backend.judgeCheck('marlow', { draft, check: 'specific', agrees, reason }, member())
+    const mine = (review: typeof before) => review.judged!.find(c => c.id === 'specific')!.feedback
+    const after = await say(false, 'It names their site')
+    expect(mine(after)).toEqual({ agrees: false, reason: 'It names their site' })
+    expect({ ...after, judged: [] }).toEqual({ ...before, judged: [] })
+    expect(mine((await backend.review('marlow', data.members[1]!))!)).toBeNull()
+    expect(mine(await say(null))).toBeNull()
+    await expect(say(true, '', 1)).rejects.toThrow('has changed')
+  })
   it('removes a line, and refuses one that no longer exists', async () => {
     const before = (await backend.review('lumeva', member()))!
     const [gone, ...rest] = before.lines

@@ -280,6 +280,14 @@ export interface EmailLine {
   paragraph: number
   trail: TrailItem[]
 }
+/** A check on the email someone is reading, for them to agree or disagree with. */
+export interface JudgedCheck extends Check {
+  why: string
+  /** A fixed rule in the code decided this, against what the checker said. */
+  overruled: boolean
+  /** What the person reading said about it. */
+  feedback: { agrees: boolean, reason: string } | null
+}
 /** A check or a rewrite that's under way. */
 export interface EmailJob {
   /** `service` is a new email around another service from the shortlist. */
@@ -310,6 +318,9 @@ export interface Review {
   totalChecks?: number
   /** Checks nobody could judge, such as timing when research found no dated news. */
   leftOutChecks?: string[]
+  /** The draft that was checked, and each of its checks. Empty once the email is edited. */
+  draft?: number | null
+  judged?: JudgedCheck[]
   /** Research found no dated news, so the email gives no reason for writing now. */
   noDatedReason?: boolean
   /** Said when none of our services fixes their main problem well. */
@@ -329,5 +340,8 @@ export const emailEditSchema = z.object({
 })
 export type EmailEdit = z.infer<typeof emailEditSchema>
 export const rewriteSchema = z.object({ note: z.string().trim().min(1, 'Say what to change.').max(500) })
+/** With no answer, the person's earlier one is taken back. */
+export const feedbackSchema = z.object({ draft: z.number().int(), check: z.string().min(1).max(40), agrees: z.boolean().nullable(), reason: z.string().trim().max(500, 'Keep it under 500 characters.').default('') })
+export type FeedbackInput = z.output<typeof feedbackSchema>
 export const serviceSchema = z.object({ name: z.string().trim().min(1).max(200) })
 export const sendSchema = z.object({ confirmed: z.array(z.string()) })
