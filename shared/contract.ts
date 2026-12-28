@@ -220,7 +220,7 @@ export interface RecheckKept { url: string, claim: string, confirmedDate?: strin
 export interface RecheckGone { url: string, claim: string, reason: string, detail?: string }
 export interface Recheck { kept: RecheckKept[], gone: RecheckGone[] }
 /** What research found that the last run didn't have. `state` is same, changed, rules or first. */
-export interface Compared { state: string, new: string[], gone: string[], facts: string[] }
+export interface Compared { state: string, new: string[], /** News an earlier run knew, that the last one couldn't open or didn't find. Missing on older saved runs. */ back?: string[], gone: string[], facts: string[] }
 export interface Fact { label: string, value: string, state: 'sourced' | 'unverified' | 'disputed' | 'missing', source: string | null, kind: 'place' | 'age' | 'people' | 'money' }
 export interface Pain { id: string, name: string, cost: string, evidence: 'observed' | 'inferred' }
 export interface RankedPain { painId: string, impact: number, fit: number, priority: number, services: string[], urgency?: number | null }
