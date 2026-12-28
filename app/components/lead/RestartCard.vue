@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RerunInput, Run, StepId } from '#shared/contract'
 import { STEPS } from '#shared/contract'
+import { rerunNote } from '~/utils/compared'
 
 const props = defineProps<{ run: Run, busy?: boolean }>()
 const emit = defineEmits<{ start: [input: RerunInput] }>()
@@ -15,18 +16,24 @@ const score = computed(() => point.value?.score ?? null)
 /** A lead that fell short starts at a mark it meets. The slider moves in fives. */
 const mark = ref(score.value === null ? props.run.passMark : Math.max(30, Math.min(props.run.passMark, Math.floor(score.value / 5) * 5)))
 
+/** There's a score to keep, so a run from Research can stay steady. */
+const canKeep = computed(() => points.value.has('pains'))
+const fresh = ref(false)
+const starting = computed<RerunInput>(() => ({ passMark: mark.value, start: start.value, ...(!at.value && canKeep.value && fresh.value && { fresh: true }) }))
+
 const kept = computed(() => {
   const replaces = props.run.state === 'finished' ? ' The email you have now is replaced.' : ''
+  if (!at.value && canKeep.value && !fresh.value) return `Researches them again. Your last score, pains, ranking and offer stay unless something new affects them.${replaces}`
   if (!at.value) return `Everything runs again, with fresh research.${replaces}`
   const names = STEPS.slice(0, at.value).map(s => s.name)
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
   return `Keeps ${list}${point.value?.foundAt ? ` from ${shortTime(point.value.foundAt)}` : ''}. You don’t pay for ${names.length > 1 ? 'those' : 'that'} again.${replaces}`
 })
-const note = (i: number) => !points.value.has(STEPS[i]!.id) ? `Needs ${STEPS[i - 1]!.name} first` : i < at.value ? 'Kept' : i === at.value ? 'Starts here' : 'Runs again'
+const note = (i: number) => !points.value.has(STEPS[i]!.id) ? `Needs ${STEPS[i - 1]!.name} first` : i < at.value ? 'Kept' : i === at.value ? 'Starts here' : at.value ? 'Runs again' : rerunNote(STEPS[i]!.id, canKeep.value, fresh.value)
 </script>
 
 <template>
-  <form class="card restart" @submit.prevent="emit('start', { passMark: mark, start })">
+  <form class="card restart" @submit.prevent="emit('start', starting)">
     <fieldset>
       <legend>Run again from</legend>
       <div class="steps">
@@ -39,6 +46,7 @@ const note = (i: number) => !points.value.has(STEPS[i]!.id) ? `Needs ${STEPS[i -
         </label>
       </div>
       <p class="muted" aria-live="polite">{{ kept }}</p>
+      <SwitchRow v-if="!at && canKeep" v-model="fresh" class="fresh" icon="retry" color="blue" title="Start fresh" note="Work out the score, pains, ranking and offer from scratch." />
     </fieldset>
     <PassMarkCard v-model="mark" :busy="busy" :start="start" :score="score" :action="at ? `Start from ${STEPS[at]!.name}` : 'Run from the start'" />
   </form>
@@ -59,6 +67,7 @@ label:not(.locked):hover .dot { transform: scale(1.08); }
 .step-name { flex: 1; font-weight: 500; }
 .note { color: var(--ink-muted); }
 label:has(:checked) :is(.step-name, .note) { color: var(--c); }
+.fresh { margin-top: 14px; padding: 12px 8px 0; }
 .locked { cursor: not-allowed; }
 .locked .dot { background: var(--grey-tint); color: var(--ink-muted); }
 .locked .step-name { color: var(--ink-muted); }

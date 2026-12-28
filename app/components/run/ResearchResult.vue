@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { Color, Fact, Signal, StepProgress, StepResults } from '#shared/contract'
+import type { Color, Fact, Signal, StepId, StepProgress, StepResults } from '#shared/contract'
 import type { IconName } from '~/utils/icons'
+import { comparedView } from '~/utils/compared'
 import { readRecheck, recheckView } from '~/utils/recheck'
 
-const props = defineProps<{ result: StepResults['research'], step?: StepProgress }>()
+const props = defineProps<{ result: StepResults['research'], step?: StepProgress, /** Steps kept from the last run. */ kept?: StepId[] }>()
 const looks: Record<Signal['kind'], { icon: IconName, color: Color }> = { news: { icon: 'spark', color: 'violet' }, launch: { icon: 'home', color: 'green' }, hire: { icon: 'person', color: 'amber' }, post: { icon: 'horn', color: 'blue' } }
 const factIcons: Record<Fact['kind'], { icon: IconName, color: Color }> = { place: { icon: 'pin', color: 'coral' }, age: { icon: 'flag', color: 'violet' }, people: { icon: 'people', color: 'blue' }, money: { icon: 'coin', color: 'green' } }
 const factStates: Record<Fact['state'], { name: string, color: Color | 'grey' }> = { sourced: { name: 'Sourced', color: 'green' }, unverified: { name: 'Unverified', color: 'amber' }, disputed: { name: 'Disputed', color: 'amber' }, missing: { name: 'No source', color: 'grey' } }
@@ -34,11 +35,20 @@ const chart = computed(() => {
   return { months, points }
 })
 const height = computed(() => 118 + Math.max(0, ...chart.value.points.map(p => p.level)) * 54)
+const compared = computed(() => comparedView(props.result.compared, props.kept ?? []))
 const recheck = computed(() => recheckView(readRecheck({ result: props.result, step: props.step })))
 </script>
 
 <template>
   <div class="stack">
+    <div v-if="compared" class="recheck">
+      <IconTile icon="retry" color="blue" />
+      <span>
+        <b>{{ compared.title }}</b>
+        <span class="soft">{{ compared.note }}</span>
+        <span v-for="group in compared.groups" :key="group.name" class="item"><span class="small muted">{{ group.name }}</span><span v-for="item in group.items" :key="item">{{ item }}</span></span>
+      </span>
+    </div>
     <div v-if="result.signals.length" class="timeline" :style="{ height: `${height}px` }">
       <i class="line" /><span v-for="month in chart.months" :key="month.left" class="month small muted" :style="{ left: `${month.left}%` }">{{ month.name }}</span>
       <button v-for="(signal, i) in result.signals" :key="i" type="button" class="bubble" :data-color="looks[signal.kind].color" :aria-label="`${when(signal)}: ${signal.text}`" :aria-pressed="chosen === i" :style="{ left: `${chart.points[i]!.left}%`, bottom: `${50 + chart.points[i]!.level * 54}px`, animationDelay: `${i * 0.12}s` }" @click="chosen = i"><AppIcon :name="looks[signal.kind].icon" /></button>
