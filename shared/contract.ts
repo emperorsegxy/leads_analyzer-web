@@ -172,8 +172,10 @@ export type LeadDetails = z.output<typeof leadDetailsSchema>
 /**
  * `start` is the step to run from. Steps before it are kept from an earlier run.
  * Corrected `details` have to start from Research, because they change what is looked up.
+ * From Research, the last run's score, pains, ranking and offer are kept until something they
+ * rest on changes. `fresh` works them out from scratch.
  */
-export const rerunSchema = z.object({ passMark: passMarkSchema, start: z.enum(STEPS.map(s => s.id)).default('research'), details: leadDetailsSchema.optional() })
+export const rerunSchema = z.object({ passMark: passMarkSchema, start: z.enum(STEPS.map(s => s.id)).default('research'), details: leadDetailsSchema.optional(), fresh: z.boolean().optional() })
 export type RerunInput = z.output<typeof rerunSchema>
 /** The agents never use the address, so correcting it needs no new run. */
 export const addressSchema = z.object({ email: leadInputSchema.shape.contactEmail })
@@ -217,6 +219,8 @@ export interface RecheckKept { url: string, claim: string, confirmedDate?: strin
 /** Earlier news that did not hold. `reason` is one of: expired, page wouldn't open, not about them, not found, not supported, date unclear. */
 export interface RecheckGone { url: string, claim: string, reason: string, detail?: string }
 export interface Recheck { kept: RecheckKept[], gone: RecheckGone[] }
+/** What research found that the last run didn't have. `state` is same, changed, rules or first. */
+export interface Compared { state: string, new: string[], gone: string[], facts: string[] }
 export interface Fact { label: string, value: string, state: 'sourced' | 'unverified' | 'disputed' | 'missing', source: string | null, kind: 'place' | 'age' | 'people' | 'money' }
 export interface Pain { id: string, name: string, cost: string, evidence: 'observed' | 'inferred' }
 export interface RankedPain { painId: string, impact: number, fit: number, priority: number, services: string[], urgency?: number | null }
@@ -227,7 +231,7 @@ export interface Draft { number: number, subject: string, opening: string, kept:
 export interface Check { id: string, name: string, question: string, score: number, passed: boolean, note?: string | null }
 
 export interface StepResults {
-  research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[], setAside?: SetAside[], /** Searches or pages that didn't work, so something may be missing. */ problems?: string[], /** Earlier news opened again on this run. Missing on a first run and on older saved runs. */ recheck?: Recheck }
+  research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[], setAside?: SetAside[], /** Searches or pages that didn't work, so something may be missing. */ problems?: string[], /** Earlier news opened again on this run. Missing on a first run and on older saved runs. */ recheck?: Recheck, /** How this run compares with the last one. Missing on older saved runs. */ compared?: Compared | null }
   qualify: { total: number, summary: string, criteria: { id: string, name: string, score: number, why: string }[] }
   pains: { items: Pain[] }
   /** `note` says why this pain leads, when the priorities alone don't. */

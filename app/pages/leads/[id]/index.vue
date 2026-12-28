@@ -143,7 +143,7 @@ const correctAddress = (email: string) => save(async () => {
             <div v-else-if="step.state === 'waiting'" :key="`waiting-${step.id}`" class="waiting"><IconTile :icon="step.id" :color="color" :size="72" /><h2>{{ idle.title }}</h2><p class="muted">{{ idle.note }}</p><button v-if="idle.back" type="button" class="btn" @click="picked = null">{{ idle.back }}</button></div>
             <div v-else :key="step.id">
               <PanelHead :icon="step.id" :color="color" :title="head.title" :note="step.reused ? `Kept from an earlier run. ${head.note}` : head.note" />
-              <ResearchResult v-if="step.id === 'research' && results.research" :result="results.research" :step="step" />
+              <ResearchResult v-if="step.id === 'research' && results.research" :result="results.research" :step="step" :kept="run.steps.filter(s => s.reused).map(s => s.id)" />
               <QualifyResult v-else-if="step.id === 'qualify' && results.qualify" :result="results.qualify" :pass-mark="run.passMark" />
               <PainsResult v-else-if="step.id === 'pains' && results.pains" :result="results.pains" :ranked="results.rank?.items" />
               <RankResult v-else-if="step.id === 'rank' && results.rank && results.pains" :result="results.rank" :pains="results.pains" />

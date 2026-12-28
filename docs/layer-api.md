@@ -18,12 +18,14 @@ A lead is one person at one company, so there is never a second lead for the sam
 | `GET /leads/:id/runs/:runId` | An earlier run as it was, to read. `startingPoints` is empty | `Run` |
 | `GET /leads/:id/run` | Where the run is and what it has found | `Run` |
 | `GET /leads/:id/run/events` | Live updates. See below | `Run` events |
-| `POST /leads/:id/run` | Runs again, from the start or from a later step. Body: `{ passMark, start, details? }`. See below | `Run` |
+| `POST /leads/:id/run` | Runs again, from the start or from a later step. Body: `{ passMark, start, details?, fresh? }`. See below | `Run` |
 | `GET /dashboard?team=:id` | The dashboard's numbers and lists | `Dashboard` |
 
 ### Running again from a step
 
 `POST /leads/:id/run` takes `{ passMark, start }`. `start` is the step to run from, and every step before it is kept from an earlier run. `Run.startingPoints` lists the steps that can be chosen, with when the evidence was found and the score. It is empty while a run is going.
+
+A run from Research keeps the last finished run’s score, pains, ranking and offer until something they rest on changes. Steps it keeps come back with `reused: true`. Send `fresh: true` to work them out from scratch.
 
 `details` corrects the company or the contact. It has to start from Research, because findings about the wrong person or website can't be kept. For the same reason, `startingPoints` only counts runs with the details the lead has now. Every run keeps the details it was started with.
 
@@ -69,7 +71,7 @@ Line ids must change when the wording does, so an edit made on old wording can b
 
 | In `Run.results` | Engine model | Notes |
 | --- | --- | --- |
-| `research` | Research report and `RecentSignals` | Both are text, so signals are split into date, text and source. `date` can be just a month, like `2026-12`. A rerun may also include `recheck`: earlier news that was opened again, with `kept` and `gone` |
+| `research` | Research report and `RecentSignals` | Both are text, so signals are split into date, text and source. `date` can be just a month, like `2026-12`. A rerun may also include `recheck`: earlier news that was opened again, with `kept` and `gone`, and `compared`: whether anything changed since the last run (`state` is `same`, `changed`, `rules` or `first`), with the `new` news, the news that is `gone` and the `facts` |
 | `qualify` | `LeadScore` | Use the total the flow recomputes, not the model's own |
 | `pains` | `BuyerPainProfile` | Operational and strategic pains in one list |
 | `rank` | `PainPriorityMap` | `impact` is `buyer_impact_score`, `fit` is `service_opportunity_score` |

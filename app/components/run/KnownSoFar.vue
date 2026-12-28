@@ -12,7 +12,7 @@ const short = (s: number) => s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60
   <aside class="card">
     <h2>What we know so far</h2>
     <p v-if="!done.length" class="muted">Findings land here as each step finishes.</p>
-    <TransitionGroup tag="ul" name="list"><li v-for="step in done" :key="step.id"><button type="button" @click="$emit('open', step.id)"><IconTile :icon="step.id" :color="step.color" :size="36" /><span class="grow">{{ step.finding }}</span><span v-if="step.seconds !== null" class="small muted time">{{ short(step.seconds) }}</span></button></li></TransitionGroup>
+    <TransitionGroup tag="ul" name="list"><li v-for="step in done" :key="step.id"><button type="button" @click="$emit('open', step.id)"><IconTile :icon="step.id" :color="step.color" :size="36" /><span class="grow">{{ step.finding }}</span><span v-if="step.seconds !== null" class="small muted time">{{ step.reused && !step.seconds ? 'Kept' : short(step.seconds) }}</span></button></li></TransitionGroup>
   </aside>
 </template>
 
