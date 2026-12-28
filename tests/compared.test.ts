@@ -14,6 +14,10 @@ describe('comparing a run with the last one', () => {
     const view = comparedView({ state: 'changed', new: ['Hiring a nurse'], gone: [], facts: ['Employees: 40'] }, ['match'])
     expect(view!.groups).toEqual([{ name: 'New', items: ['Hiring a nurse'] }, { name: 'Facts', items: ['Employees: 40'] }])
   })
+  it('doesn’t call news it knew before new', () => {
+    const view = comparedView({ state: 'changed', ...nothing, back: ['515 website visits in November'] }, [])
+    expect(view!.groups).toEqual([{ name: 'Found again', items: ['515 website visits in November'] }])
+  })
   it('explains a run that started over, and stays quiet on first, older and unknown ones', () => {
     expect(comparedView({ state: 'rules', ...nothing }, [])!.title).toBe('Everything was worked out again')
     for (const compared of [undefined, null, { state: 'first', ...nothing }, { state: 'later', ...nothing }]) expect(comparedView(compared, [])).toBeNull()

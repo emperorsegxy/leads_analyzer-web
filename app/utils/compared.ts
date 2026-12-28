@@ -24,6 +24,7 @@ export function comparedView(compared: Compared | null | undefined, kept: StepId
   if (compared.state !== 'changed') return null
   const groups = [
     { name: 'New', items: compared.new },
+    { name: 'Found again', items: compared.back ?? [] },
     { name: 'Couldn’t be confirmed again', items: compared.gone },
     { name: 'Facts', items: compared.facts },
   ].filter(group => group.items.length)
