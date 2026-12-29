@@ -77,7 +77,7 @@ Line ids must change when the wording does, so an edit made on old wording can b
 | `rank` | `PainPriorityMap` | `impact` is `buyer_impact_score`, `fit` is `service_opportunity_score` |
 | `match` | `ServiceRecommendation` | `avoided` is `services_to_avoid` |
 | `write` | `OutreachEmail`, once per attempt | One per `write` event |
-| `check` | `ValidationResult`, once per attempt | Use the engine's pass rule: every blocking check, and two of the three tone checks |
+| `check` | `ValidationResult`, once per attempt | Use the engine's pass rule: every blocking check, and two of the three tone checks. A missed check carries `why`, on every draft |
 | `Review.confirmations` | `reviewer_warnings` | One entry per warning, such as a disputed job title or a sender's name matching someone at the lead |
 | `Review.judged` | `ValidationResult` and `as_judged` | `overruled` is true when a rule in the code changed what the checker said |
 | `EmailLine.trail` | `traced` event | The pain and the sourced finding behind each line, found after the last check |
