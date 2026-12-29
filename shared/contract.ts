@@ -228,7 +228,7 @@ export interface RankedPain { painId: string, impact: number, fit: number, prior
 export interface ServiceMatch { name: string, fit: number, impact: number, why: string, painId?: string | null }
 export interface Draft { number: number, subject: string, opening: string, kept: boolean, note: string }
 /** `note` says why a check couldn't be judged. It isn't a miss, so the email can still go. */
-export interface Check { id: string, name: string, question: string, score: number, passed: boolean, note?: string | null }
+export interface Check { id: string, name: string, question: string, score: number, passed: boolean, note?: string | null, /** Why it was missed. Missing when it passed. */ why?: string | null }
 
 export interface StepResults {
   research: { headline: string, signals: Signal[], facts: Fact[], conflicts: { title: string, detail: string }[], setAside?: SetAside[], /** Searches or pages that didn't work, so something may be missing. */ problems?: string[], /** Earlier news opened again on this run. Missing on a first run and on older saved runs. */ recheck?: Recheck, /** How this run compares with the last one. Missing on older saved runs. */ compared?: Compared | null }

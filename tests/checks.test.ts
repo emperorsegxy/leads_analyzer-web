@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checksPassed } from '../app/utils/checks'
+import { checksPassed, missedReasons } from '../app/utils/checks'
 
 describe('the badge on an email', () => {
   it.each([
@@ -11,6 +11,15 @@ describe('the badge on an email', () => {
     // An API from before the counts.
     [{}, 'Passed its checks'],
   ])('matches the run', (review, words) => expect(checksPassed(review)).toBe(words))
+})
+
+describe('why a draft missed', () => {
+  const check = (name: string, more: object) => ({ id: name, name, question: '', score: 3, passed: false, ...more })
+  it('says a shared reason once, and leaves out what passed or wasn’t judged', () => {
+    expect(missedReasons([check('Grounded', { why: 'Old news.' }), check('Timely', { why: 'Old news.' }), check('Kind', { why: 'Too pushy.' }),
+      check('Warm', { passed: true }), check('Style', { note: 'Not judged.' })])).toEqual([{ names: 'Grounded, Timely', why: 'Old news.' }, { names: 'Kind', why: 'Too pushy.' }])
+  })
+  it('says nothing for an API that doesn’t send reasons yet', () => expect(missedReasons([check('Grounded', {})])).toEqual([]))
 })
 
 describe('a disabled button', () => {

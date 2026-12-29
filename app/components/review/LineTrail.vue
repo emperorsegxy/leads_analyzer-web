@@ -25,7 +25,7 @@ ol { margin: 0; padding: 0; list-style: none; }
 li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; animation: slide .45s var(--ease) backwards; }
 .rail { display: flex; flex-direction: column; align-items: center; }
 li:not(:last-child) .rail::after { content: ''; flex: 1; width: 2px; min-height: 16px; background: #dce4f2; }
-.text { padding-bottom: 20px; color: var(--ink-soft); }
+.text { padding-bottom: 20px; color: var(--ink-soft); overflow-wrap: anywhere; }
 .text b { display: block; color: var(--ink); }
 @keyframes slide { from { opacity: 0; transform: translateX(14px); } }
 </style>
